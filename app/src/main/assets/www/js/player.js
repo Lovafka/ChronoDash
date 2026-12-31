@@ -113,33 +113,31 @@
       this.rig = Models.buildCharacterRig('hero');
       this.mesh = this.rig.root;
 
-      // Оружие в правой кисти (SMG / Катана / Бита)
+      // Оружие в правой кисти: rotation.x = -Math.PI/2!
+      // При shoulder.x + elbow.x = +90° ствол ВСЕГДА направлен строго вперед (-Z), а прицел вверх (+Y)!
       const smgObj = Models.buildSMG(false, false);
-      smgObj.group.position.set(0.0, -0.02, -0.10);
-      smgObj.group.rotation.set(Math.PI / 2 - 0.08, 0, 0);
+      smgObj.group.position.set(0.0, -0.02, 0.04);
+      smgObj.group.rotation.set(-Math.PI / 2, 0, 0);
       this.rig.rightArm.hand.add(smgObj.group);
       this.smgObj = smgObj;
       this.gunMuzzle = smgObj.muzzle;
 
       const katanaObj = Models.buildKatana(0.95);
-      katanaObj.position.set(0, -0.02, -0.06);
-      katanaObj.rotation.set(Math.PI / 2 + 0.12, 0, 0);
+      katanaObj.position.set(0, -0.02, 0.0);
+      katanaObj.rotation.set(-Math.PI / 2 + 0.14, 0, 0);
       katanaObj.visible = false;
       this.rig.rightArm.hand.add(katanaObj);
       this.katanaObj = katanaObj;
 
       const batObj = Models.buildBat(0.96, false);
-      batObj.position.set(0, -0.02, -0.06);
-      batObj.rotation.set(Math.PI / 2 + 0.18, 0, 0);
+      batObj.position.set(0, -0.02, 0.0);
+      batObj.rotation.set(-Math.PI / 2 + 0.18, 0, 0);
       batObj.visible = false;
       this.rig.rightArm.hand.add(batObj);
       this.batObj = batObj;
 
-      // Мягкая контактная тень под ногами
-      const shadowDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.56, 16),
-        new THREE.MeshBasicMaterial({ color: 0x0b1220, transparent: true, opacity: 0.28, depthWrite: false })
-      );
+      // Мягкая контактная тень под ногами (общая геометрия и материал)
+      const shadowDisc = new THREE.Mesh(Models.geos.shadowDisc, Models.mats.shadowDiscMat);
       shadowDisc.rotation.x = -Math.PI / 2;
       scene.add(shadowDisc);
       this.shadowDisc = shadowDisc;
@@ -704,120 +702,148 @@
       const camPitch = window.PulseGame.CamSys ? window.PulseGame.CamSys.pitch : 0;
       const upperAimYaw = Math.max(-0.9, Math.min(0.9, wrapAngle(camYaw - this.facingYaw)));
 
-      // Целевые углы для всех суставов
-      let pelY = 0.96 - this.landSquash * 0.24;
+      // Целевые углы для всех суставов (анатомически верная система знаков Three.js):
+      // hip.x > 0 => нога вперед (-Z),   knee.x < 0 => голень назад (+Z)
+      // shoulder.x > 0 => рука вперед,   elbow.x > 0 => предплечье вперед/вверх
+      const hasSMG = this.equippedSlot === 'smg';
+      let pelY = 0.96 - this.landSquash * 0.22;
       let pelTiltX = 0, pelTiltZ = 0;
       let spX = 0, spY = upperAimYaw * 0.72, spZ = 0;
-      let headX = -camPitch * 0.55;
+      let headX = -camPitch * 0.50;
 
       let hipLX = 0, hipRX = 0, kneeLX = 0, kneeRX = 0, footLX = 0, footRX = 0;
-      let shLX = 0.15, shLZ = -0.10, elLX = -0.35;
-      let shRX = 1.38 + camPitch * 0.75, shRZ = 0.08, shRY = 0, elRX = -0.18;
+      let shLX = 0.25, shLY = 0, shLZ = -0.10, elLX = 0.45;
+      let shRX = Math.PI / 2 + camPitch * 0.70, shRY = 0, shRZ = 0.0, elRX = 0.0;
 
       if (this.sliding) {
-        // ПОДКАТ: низкая посадка, передняя нога вытянута, свободная рука касается земли
-        pelY = 0.44;
-        pelTiltX = 0.62;
-        spX = 0.35;
-        hipLX = -1.25; kneeLX = 0.18; footLX = 0.35;
-        hipRX = -0.45; kneeRX = 1.55; footRX = 0.20;
-        shLX = -0.75; shLZ = -0.58; elLX = -0.15; // Опора рукой о землю
-        shRX = 1.25; elRX = -0.25;
+        // ПОДКАТ: низкая посадка на одном колене с вытянутой вперед ногой
+        pelY = 0.42;
+        pelTiltX = 0.48;
+        spX = 0.28;
+        hipLX = 1.18; kneeLX = -0.12; footLX = -0.35; // Передняя нога вытянута
+        hipRX = 0.35; kneeRX = -1.65; footRX = 0.25; // Задняя нога согнута
+        shLX = 0.45; shLZ = -0.45; elLX = 0.15;      // Опора свободной рукой
+        shRX = Math.PI / 2 - 0.18 + camPitch * 0.5; elRX = 0.18;
       } else if (this.wallRunning) {
-        // WALL-RUN: наклон всего тела на 28 градусов от стены!
+        // WALL-RUN: выраженный наклон тела на 30° от стены и широкий шаг
         this.animPhase += scaledDt * 18;
         const s = Math.sin(this.animPhase);
-        pelY = 0.98 + Math.abs(Math.cos(this.animPhase)) * 0.07;
-        pelTiltZ = this.wallSide * 0.49; // ~28°
+        const c = Math.cos(this.animPhase);
+        pelY = 0.98 + Math.abs(c) * 0.07;
+        pelTiltZ = this.wallSide * 0.52; // ~30°
         spX = -0.16;
         spZ = this.wallSide * -0.10;
-        hipLX = s * 0.85; kneeLX = Math.max(0.15, -s * 0.95 + 0.35);
-        hipRX = -s * 0.85; kneeRX = Math.max(0.15, s * 0.95 + 0.35);
-        // Свободная рука активно машет, рука с оружием держит прицел
-        shLX = -s * 0.9; shLZ = -0.28; elLX = -0.65;
-        shRX = 1.42 + camPitch * 0.6; elRX = -0.2;
+        hipLX = s * 0.92; kneeLX = Math.min(-0.08, -Math.max(0, -s) * 1.15 - 0.12);
+        hipRX = -s * 0.92; kneeRX = Math.min(-0.08, -Math.max(0, s) * 1.15 - 0.12);
+        // Свободная рука балансирует, правая уверенно держит оружие
+        shLX = -s * 0.85; shLZ = -0.30; elLX = 0.72;
+        shRX = Math.PI / 2 + camPitch * 0.65; elRX = 0.0;
       } else if (!this.grounded) {
-        // ПРЫЖОК И ПАДЕНИЕ: группировка ног на взлете и балансировка руками
+        // ПРЫЖОК И ПАДЕНИЕ: группировка коленей назад и балансировка
         const ascending = this.vel.y > 0;
-        pelY = ascending ? 1.02 : 0.98;
-        spX = ascending ? -0.12 : 0.10;
-        hipLX = ascending ? -0.75 : -0.35; kneeLX = ascending ? 1.15 : 0.65;
-        hipRX = ascending ? -0.25 : 0.25; kneeRX = ascending ? 0.55 : 0.42;
-        shLX = ascending ? -0.45 : -0.85; shLZ = -0.55; elLX = -0.45;
-        shRX = 1.35 + camPitch * 0.65; elRX = -0.2;
+        pelY = ascending ? 1.00 : 0.97;
+        spX = ascending ? -0.10 : 0.08;
+        hipLX = ascending ? 0.68 : 0.35; kneeLX = ascending ? -1.15 : -0.68;
+        hipRX = ascending ? 0.28 : -0.18; kneeRX = ascending ? -0.62 : -0.45;
+        shLX = hasSMG ? 1.05 : -0.35;
+        shLY = hasSMG ? -0.38 : 0;
+        shLZ = hasSMG ? 0.22 : -0.42;
+        elLX = hasSMG ? 0.42 : 0.65;
+        shRX = Math.PI / 2 + camPitch * 0.65; elRX = 0.0;
       } else if (moveMag > 0.08) {
-        // БЕГ / СПРИНТ с динамическим циклом шагов и IK-поправкой на уклонах
-        const cycleRate = 7.5 + this.speed * 0.72;
+        // БЕГ / СПРИНТ: противоход рук, сгибание коленей НАЗАД, наклон корпуса + IK стоп на уклонах
+        const cycleRate = 7.4 + this.speed * 0.72;
         this.animPhase += scaledDt * cycleRate;
         const s = Math.sin(this.animPhase);
         const c = Math.cos(this.animPhase);
         const amp = Math.min(1.0, this.speed / 12.0);
-        const slopeIk = this.onSlope ? this.slopeDirDot * 0.38 : 0;
+        const slopeIk = this.onSlope ? this.slopeDirDot * 0.36 : 0;
 
-        pelY = 0.96 - this.landSquash * 0.22 + Math.abs(c) * 0.065 * amp;
-        spX = -0.10 - this.momentum * 0.18 - slopeIk * 0.3;
-        headX += 0.08;
+        pelY = 0.96 - this.landSquash * 0.20 + Math.abs(c) * 0.06 * amp;
+        spX = -0.10 - this.momentum * 0.16 - slopeIk * 0.28;
+        headX += 0.06 + Math.sin(this.animPhase * 2) * 0.02;
 
-        // Ноги + IK-угол стопы к поверхности уклона
-        hipLX = s * 0.85 * amp + slopeIk;
-        hipRX = -s * 0.85 * amp + slopeIk;
-        kneeLX = Math.max(0.08, (-c * 0.75 + 0.58) * amp + Math.abs(slopeIk) * 0.5);
-        kneeRX = Math.max(0.08, (c * 0.75 + 0.58) * amp + Math.abs(slopeIk) * 0.5);
-        footLX = -hipLX * 0.35 - slopeIk;
-        footRX = -hipRX * 0.35 - slopeIk;
+        // Ноги (hip.x > 0 вперед, knee.x < 0 назад!)
+        hipLX = s * 0.82 * amp + slopeIk;
+        hipRX = -s * 0.82 * amp + slopeIk;
+        kneeLX = -Math.max(0.06, (-c * 0.72 + 0.55) * amp);
+        kneeRX = -Math.max(0.06, (c * 0.72 + 0.55) * amp);
+        footLX = -hipLX * 0.28 - slopeIk;
+        footRX = -hipRX * 0.28 - slopeIk;
 
-        // Левая рука работает в противофазе (или поддерживает винтовку в прицеле)
-        if (input.ads || input.firing) {
-          shLX = 1.25 + camPitch * 0.6; shLZ = 0.32; elLX = -0.78;
+        if (hasSMG) {
+          // ДВУРУЧНЫЙ ХВАТ ВИНТОВКИ (Two-Handed Grip):
+          // Правая рука на рукояти/курке, левая поддерживает цевье спереди!
+          shRX = Math.PI / 2 - 0.08 + camPitch * 0.72;
+          shRY = -0.06;
+          elRX = 0.08;
+          shLX = 1.08 + camPitch * 0.65;
+          shLY = -0.44;
+          shLZ = 0.28;
+          elLX = 0.48;
         } else {
-          shLX = -s * 0.82 * amp; shLZ = -0.14; elLX = -0.55;
+          // С катаной/битой: активный противоход свободной рукой
+          shLX = -s * 0.80 * amp;
+          shLZ = -0.14;
+          elLX = 0.68;
+          shRX = 1.22 + camPitch * 0.45 + c * 0.08;
+          elRX = 0.35;
         }
-        shRX = (this.equippedSlot === 'smg' ? 1.40 : 0.95) + camPitch * 0.65 + (input.firing ? 0 : c * 0.06);
       } else {
-        // Дыхание в боевой стойке
+        // БОЕВАЯ СТОЙКА С ДЫХАНИЕМ И ДВУРУЧНЫМ ХВАТОМ
         this.animPhase += rawDt * 2.2;
         const br = Math.sin(this.animPhase);
-        pelY = 0.96 - this.landSquash * 0.24 + br * 0.015;
-        kneeLX = this.landSquash * 0.95 + 0.08;
-        kneeRX = this.landSquash * 0.95 + 0.08;
-        hipLX = -this.landSquash * 0.52;
-        hipRX = -this.landSquash * 0.52;
-        shLX = input.ads ? 1.22 : 0.28;
-        shLZ = input.ads ? 0.32 : -0.16;
-        elLX = input.ads ? -0.82 : -0.45;
+        pelY = 0.96 - this.landSquash * 0.22 + br * 0.015;
+        kneeLX = -(this.landSquash * 0.90 + 0.08);
+        kneeRX = -(this.landSquash * 0.90 + 0.08);
+        hipLX = this.landSquash * 0.48;
+        hipRX = this.landSquash * 0.48;
+
+        if (hasSMG) {
+          shRX = Math.PI / 2 - 0.06 + camPitch * 0.75;
+          shRY = -0.06;
+          elRX = 0.06;
+          shLX = 1.06 + camPitch * 0.65;
+          shLY = -0.44;
+          shLZ = 0.28;
+          elLX = 0.48;
+        } else {
+          shLX = 0.42; shLZ = -0.14; elLX = 0.55;
+          shRX = 1.18 + camPitch * 0.45;
+          elRX = 0.35;
+        }
       }
 
-      // Ближний бой: плавный замах + скручивание плеч (Torso Twist!)
+      // Ближний бой: замах из-за плеча и скручивание корпуса (Torso Twist)
       if (this.swingTimer > 0) {
         const p = 1 - this.swingTimer / Math.max(0.01, this.swingDuration);
         const sweep = Math.sin(p * Math.PI);
         if (this.swingWeapon === 'katana') {
-          spY += this.swingDir * (-0.52 + p * 1.10);
-          shRY = this.swingDir * (-1.15 + p * 2.35);
-          shRX = 1.38 + sweep * 0.42;
-          shRZ = this.swingDir * -0.58;
-          elRX = -0.10;
+          spY += this.swingDir * (-0.58 + p * 1.22);
+          shRY = this.swingDir * (-1.18 + p * 2.40);
+          shRX = Math.PI / 2 + 0.12 - sweep * 0.32;
+          shRZ = this.swingDir * -0.42;
+          elRX = 0.05;
         } else {
-          // Размашистый мощный удар битой
-          spY += -0.68 + p * 1.45;
+          spY += -0.72 + p * 1.52;
           shRY = -1.35 + p * 2.75;
-          shRX = 1.45 + sweep * 0.22;
-          shRZ = -0.78;
-          elRX = -0.05;
+          shRX = Math.PI / 2 + 0.05;
+          shRZ = -0.62;
+          elRX = 0.08;
         }
       }
 
-      // Применяем плавный damping ко всем суставам
+      // Плавная интерполяция (Animation Blending) ко всем суставам
       r.pelvis.position.y = damp(r.pelvis.position.y, pelY, b, rawDt);
       r.pelvis.rotation.x = damp(r.pelvis.rotation.x, pelTiltX, b, rawDt);
       r.pelvis.rotation.z = damp(r.pelvis.rotation.z, pelTiltZ, b, rawDt);
 
       r.spine.rotation.x = damp(r.spine.rotation.x, spX, b, rawDt);
-      r.spine.rotation.y = damp(r.spine.rotation.y, spY, b * 1.2, rawDt);
+      r.spine.rotation.y = damp(r.spine.rotation.y, spY, b * 1.25, rawDt);
       r.spine.rotation.z = damp(r.spine.rotation.z, spZ, b, rawDt);
 
       r.head.rotation.x = damp(r.head.rotation.x, headX, b, rawDt);
-      r.head.rotation.y = damp(r.head.rotation.y, upperAimYaw * 0.28, b * 1.2, rawDt);
+      r.head.rotation.y = damp(r.head.rotation.y, upperAimYaw * 0.25, b * 1.25, rawDt);
 
       r.leftLeg.hip.rotation.x = damp(r.leftLeg.hip.rotation.x, hipLX, b, rawDt);
       r.rightLeg.hip.rotation.x = damp(r.rightLeg.hip.rotation.x, hipRX, b, rawDt);
@@ -827,16 +853,16 @@
       r.rightLeg.foot.rotation.x = damp(r.rightLeg.foot.rotation.x, footRX, b, rawDt);
 
       r.leftArm.shoulder.rotation.x = damp(r.leftArm.shoulder.rotation.x, shLX, b, rawDt);
+      r.leftArm.shoulder.rotation.y = damp(r.leftArm.shoulder.rotation.y, shLY, b, rawDt);
       r.leftArm.shoulder.rotation.z = damp(r.leftArm.shoulder.rotation.z, shLZ, b, rawDt);
       r.leftArm.elbow.rotation.x = damp(r.leftArm.elbow.rotation.x, elLX, b, rawDt);
 
       const swingSpeed = this.swingTimer > 0 ? 32 : b;
       r.rightArm.shoulder.rotation.x = damp(r.rightArm.shoulder.rotation.x, shRX, swingSpeed, rawDt);
-      r.rightArm.shoulder.rotation.y = damp(r.rightArm.shoulder.y, shRY, swingSpeed, rawDt);
-      r.rightArm.shoulder.rotation.z = damp(r.rightArm.shoulder.z, shRZ, swingSpeed, rawDt);
+      r.rightArm.shoulder.rotation.y = damp(r.rightArm.shoulder.rotation.y, shRY, swingSpeed, rawDt);
+      r.rightArm.shoulder.rotation.z = damp(r.rightArm.shoulder.rotation.z, shRZ, swingSpeed, rawDt);
       r.rightArm.elbow.rotation.x = damp(r.rightArm.elbow.rotation.x, elRX, swingSpeed, rawDt);
 
-      // Контактная тень под игроком
       if (this.shadowDisc) {
         this.shadowDisc.position.set(this.pos.x, this.pos.y + 0.04, this.pos.z);
         const s = this.grounded ? 1.0 : 0.65;

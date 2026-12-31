@@ -1,9 +1,11 @@
 /**
- * Модуль мобильного управления (Multi-Touch) + клавиатура/мышь для тестирования на ПК.
- * - Левый стик: движение + авто-спринт при сильном отклонении
- * - Правая половина экрана: свободные свайпы для вращения камеры
- * - Кнопка Огонь: стрельба + одновременная доводка прицела тем же пальцем!
- * - Кнопки Прыжок, Подкат/Рывок, Прицел, Перезарядка
+ * Полностью переписанный модуль сенсорного управления (Multi-Touch Fix).
+ * Каждый палец жестко привязан к уникальному touch.identifier:
+ * - Палец на левом стике управляет только движением (+ авто-спринт)
+ * - Любой свободный палец в правой части экрана (включая зажатие и скольжение по кнопке Огонь)
+ *   плавно вращает камеру без рывков и конфликтов
+ * - Стандартные жесты браузера отключены (preventDefault, touch-action: none, user-select: none)
+ * - Сохранена поддержка мыши/клавиатуры для проверки на ПК
  */
 (function () {
   window.PulseGame = window.PulseGame || {};
@@ -13,7 +15,7 @@
     moveY: 0,
     firing: false,
     ads: false,
-    sensitivity: 0.0046,
+    sensitivity: 0.0052,
 
     _jumpQueued: false,
     _slideDashQueued: false,
@@ -21,21 +23,25 @@
     _swapQueued: false,
     _pickupQueued: false,
 
-    // Состояние указателей для мультитача
-    _joyPointerId: null,
+    // Уникальные touch.identifier для независимых пальцев
+    _joyTouchId: null,
     _joyOriginX: 0,
     _joyOriginY: 0,
     _joyMaxRadius: 56,
 
-    _lookPointerId: null,
+    _lookTouchId: null,
     _lookLastX: 0,
     _lookLastY: 0,
 
-    _firePointerId: null,
+    _fireTouchId: null,
     _fireLastX: 0,
     _fireLastY: 0,
 
-    // Клавиатура
+    // Mouse fallback для ПК
+    _mouseLookDown: false,
+    _mouseLastX: 0,
+    _mouseLastY: 0,
+
     _keys: {},
     _active: false,
 
@@ -58,182 +64,195 @@
       const btnSwap = document.getElementById('btn-swap');
       const btnPickup = document.getElementById('btn-pickup');
 
-      // Левый виртуальный стик
+      // Блокируем контекстное меню и случайные системные жесты WebView
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      const findTouch = (touchList, id) => {
+        for (let i = 0; i < touchList.length; i++) {
+          if (touchList[i].identifier === id) return touchList[i];
+        }
+        return null;
+      };
+
+      // ===== 1. ЛЕВЫЙ СТИК (только touch.identifier) =====
       if (joyZone) {
-        joyZone.addEventListener('pointerdown', (e) => {
-          if (!this._active || this._joyPointerId !== null) return;
+        joyZone.addEventListener('touchstart', (e) => {
+          if (!this._active) return;
           e.preventDefault();
-          joyZone.setPointerCapture(e.pointerId);
-          this._joyPointerId = e.pointerId;
+          if (this._joyTouchId !== null) return;
+          const t = e.changedTouches[0];
+          if (!t) return;
+          this._joyTouchId = t.identifier;
           const rect = this._joyBaseEl.getBoundingClientRect();
           this._joyOriginX = rect.left + rect.width / 2;
           this._joyOriginY = rect.top + rect.height / 2;
-          this._updateJoystick(e.clientX, e.clientY);
-        });
-        const endJoy = (e) => {
-          if (e.pointerId !== this._joyPointerId) return;
-          this._joyPointerId = null;
+          this._updateJoystick(t.clientX, t.clientY);
+          window.PulseGame.AudioSys.init();
+        }, { passive: false });
+
+        joyZone.addEventListener('touchmove', (e) => {
+          if (this._joyTouchId === null) return;
+          const t = findTouch(e.changedTouches, this._joyTouchId);
+          if (!t) return;
+          e.preventDefault();
+          this._updateJoystick(t.clientX, t.clientY);
+        }, { passive: false });
+
+        const endJoyTouch = (e) => {
+          if (this._joyTouchId === null) return;
+          if (!findTouch(e.changedTouches, this._joyTouchId)) return;
+          e.preventDefault();
+          this._joyTouchId = null;
           this.moveX = 0;
           this.moveY = 0;
-          if (this._joyKnobEl) {
-            this._joyKnobEl.style.transform = 'translate(0px, 0px)';
-          }
-          if (this._joySprintEl) {
-            this._joySprintEl.classList.remove('active');
-          }
+          if (this._joyKnobEl) this._joyKnobEl.style.transform = 'translate(0px, 0px)';
+          if (this._joySprintEl) this._joySprintEl.classList.remove('active');
         };
-        joyZone.addEventListener('pointermove', (e) => {
-          if (e.pointerId !== this._joyPointerId) return;
-          e.preventDefault();
-          this._updateJoystick(e.clientX, e.clientY);
-        });
-        joyZone.addEventListener('pointerup', endJoy);
-        joyZone.addEventListener('pointercancel', endJoy);
+        joyZone.addEventListener('touchend', endJoyTouch, { passive: false });
+        joyZone.addEventListener('touchcancel', endJoyTouch, { passive: false });
       }
 
-      // Правая зона свайпа камеры
+      // ===== 2. ПРАВАЯ ЗОНА СВАЙПА КАМЕРЫ =====
       if (lookZone) {
-        lookZone.addEventListener('pointerdown', (e) => {
-          if (!this._active || this._lookPointerId !== null) return;
+        lookZone.addEventListener('touchstart', (e) => {
+          if (!this._active) return;
           e.preventDefault();
-          lookZone.setPointerCapture(e.pointerId);
-          this._lookPointerId = e.pointerId;
-          this._lookLastX = e.clientX;
-          this._lookLastY = e.clientY;
+          if (this._lookTouchId !== null) return;
+          const t = e.changedTouches[0];
+          if (!t || t.identifier === this._joyTouchId) return;
+          this._lookTouchId = t.identifier;
+          this._lookLastX = t.clientX;
+          this._lookLastY = t.clientY;
+        }, { passive: false });
+
+        lookZone.addEventListener('touchmove', (e) => {
+          if (this._lookTouchId === null) return;
+          const t = findTouch(e.changedTouches, this._lookTouchId);
+          if (!t) return;
+          e.preventDefault();
+          const dx = t.clientX - this._lookLastX;
+          const dy = t.clientY - this._lookLastY;
+          this._lookLastX = t.clientX;
+          this._lookLastY = t.clientY;
+          window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity);
+        }, { passive: false });
+
+        const endLookTouch = (e) => {
+          if (this._lookTouchId === null) return;
+          if (!findTouch(e.changedTouches, this._lookTouchId)) return;
+          e.preventDefault();
+          this._lookTouchId = null;
+        };
+        lookZone.addEventListener('touchend', endLookTouch, { passive: false });
+        lookZone.addEventListener('touchcancel', endLookTouch, { passive: false });
+
+        // Mouse fallback для десктопа
+        lookZone.addEventListener('mousedown', (e) => {
+          if (!this._active) return;
+          this._mouseLookDown = true;
+          this._mouseLastX = e.clientX;
+          this._mouseLastY = e.clientY;
         });
-        lookZone.addEventListener('pointermove', (e) => {
-          if (e.pointerId !== this._lookPointerId) return;
-          e.preventDefault();
-          const dx = e.clientX - this._lookLastX;
-          const dy = e.clientY - this._lookLastY;
-          this._lookLastX = e.clientX;
-          this._lookLastY = e.clientY;
+        window.addEventListener('mousemove', (e) => {
+          if (!this._active || !this._mouseLookDown) return;
+          const dx = e.clientX - this._mouseLastX;
+          const dy = e.clientY - this._mouseLastY;
+          this._mouseLastX = e.clientX;
+          this._mouseLastY = e.clientY;
           window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity);
         });
-        const endLook = (e) => {
-          if (e.pointerId !== this._lookPointerId) return;
-          this._lookPointerId = null;
-        };
-        lookZone.addEventListener('pointerup', endLook);
-        lookZone.addEventListener('pointercancel', endLook);
+        window.addEventListener('mouseup', () => { this._mouseLookDown = false; });
       }
 
-      // Кнопка ОГОНЬ (поддерживает одновременное доведение прицела пальцем!)
+      // ===== 3. КНОПКА ОГОНЬ (одновременный огонь + плавная доводка камеры тем же пальцем!) =====
       if (btnFire) {
-        btnFire.addEventListener('pointerdown', (e) => {
+        btnFire.addEventListener('touchstart', (e) => {
           if (!this._active) return;
           e.preventDefault();
           e.stopPropagation();
-          btnFire.setPointerCapture(e.pointerId);
-          this._firePointerId = e.pointerId;
-          this._fireLastX = e.clientX;
-          this._fireLastY = e.clientY;
+          const t = e.changedTouches[0];
+          if (!t) return;
+          this._fireTouchId = t.identifier;
+          this._fireLastX = t.clientX;
+          this._fireLastY = t.clientY;
+          this.firing = true;
+          btnFire.classList.add('pressed');
+          window.PulseGame.AudioSys.init();
+        }, { passive: false });
+
+        btnFire.addEventListener('touchmove', (e) => {
+          if (this._fireTouchId === null) return;
+          const t = findTouch(e.changedTouches, this._fireTouchId);
+          if (!t) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const dx = t.clientX - this._fireLastX;
+          const dy = t.clientY - this._fireLastY;
+          this._fireLastX = t.clientX;
+          this._fireLastY = t.clientY;
+          window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity * 0.94);
+        }, { passive: false });
+
+        const endFireTouch = (e) => {
+          if (this._fireTouchId === null) return;
+          if (!findTouch(e.changedTouches, this._fireTouchId)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          this._fireTouchId = null;
+          this.firing = false;
+          btnFire.classList.remove('pressed');
+        };
+        btnFire.addEventListener('touchend', endFireTouch, { passive: false });
+        btnFire.addEventListener('touchcancel', endFireTouch, { passive: false });
+
+        // Mouse fallback
+        btnFire.addEventListener('mousedown', (e) => {
+          if (!this._active) return;
+          e.preventDefault();
           this.firing = true;
           btnFire.classList.add('pressed');
           window.PulseGame.AudioSys.init();
         });
-        btnFire.addEventListener('pointermove', (e) => {
-          if (e.pointerId !== this._firePointerId) return;
-          e.preventDefault();
-          const dx = e.clientX - this._fireLastX;
-          const dy = e.clientY - this._fireLastY;
-          this._fireLastX = e.clientX;
-          this._fireLastY = e.clientY;
-          window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity * 0.92);
+        window.addEventListener('mouseup', () => {
+          if (this._fireTouchId === null) {
+            this.firing = false;
+            btnFire.classList.remove('pressed');
+          }
         });
-        const endFire = (e) => {
-          if (e.pointerId !== this._firePointerId) return;
-          this._firePointerId = null;
-          this.firing = false;
-          btnFire.classList.remove('pressed');
+      }
+
+      // ===== 4. Вспомогательный биндер кнопок с touch + mouse =====
+      const bindTapBtn = (el, onDown, toggleClass) => {
+        if (!el) return;
+        const press = (e) => {
+          if (!this._active) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onDown();
+          if (toggleClass !== false) el.classList.add('pressed');
+          window.PulseGame.AudioSys.init();
         };
-        btnFire.addEventListener('pointerup', endFire);
-        btnFire.addEventListener('pointercancel', endFire);
-      }
+        const release = (e) => {
+          if (toggleClass !== false) el.classList.remove('pressed');
+        };
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+      };
 
-      // Кнопка ПРЫЖОК
-      if (btnJump) {
-        btnJump.addEventListener('pointerdown', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this._jumpQueued = true;
-          btnJump.classList.add('pressed');
-          window.PulseGame.AudioSys.init();
-        });
-        const up = () => btnJump.classList.remove('pressed');
-        btnJump.addEventListener('pointerup', up);
-        btnJump.addEventListener('pointercancel', up);
-      }
+      bindTapBtn(btnJump, () => { this._jumpQueued = true; });
+      bindTapBtn(btnSlide, () => { this._slideDashQueued = true; });
+      bindTapBtn(btnReload, () => { this._reloadQueued = true; });
+      bindTapBtn(btnSwap, () => { this._swapQueued = true; });
+      bindTapBtn(btnPickup, () => { this._pickupQueued = true; }, false);
+      bindTapBtn(btnAds, () => {
+        this.ads = !this.ads;
+        btnAds.classList.toggle('active', this.ads);
+      }, false);
 
-      // Кнопка ПОДКАТ / РЫВОК
-      if (btnSlide) {
-        btnSlide.addEventListener('pointerdown', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this._slideDashQueued = true;
-          btnSlide.classList.add('pressed');
-          window.PulseGame.AudioSys.init();
-        });
-        const up = () => btnSlide.classList.remove('pressed');
-        btnSlide.addEventListener('pointerup', up);
-        btnSlide.addEventListener('pointercancel', up);
-      }
-
-      // Кнопка ПРИЦЕЛ (ADS — в Standard запускает Bullet Time в паркуре)
-      if (btnAds) {
-        btnAds.addEventListener('pointerdown', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this.ads = !this.ads;
-          btnAds.classList.toggle('active', this.ads);
-          window.PulseGame.AudioSys.init();
-        });
-      }
-
-      // Кнопка ПЕРЕЗАРЯДКА
-      if (btnReload) {
-        btnReload.addEventListener('pointerdown', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this._reloadQueued = true;
-          btnReload.classList.add('pressed');
-        });
-        const up = () => btnReload.classList.remove('pressed');
-        btnReload.addEventListener('pointerup', up);
-        btnReload.addEventListener('pointercancel', up);
-      }
-
-      // Кнопка СМЕНЫ ОРУЖИЯ (ПП <-> Катана/Бита)
-      if (btnSwap) {
-        btnSwap.addEventListener('pointerdown', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this._swapQueued = true;
-          btnSwap.classList.add('pressed');
-          window.PulseGame.AudioSys.init();
-        });
-        const up = () => btnSwap.classList.remove('pressed');
-        btnSwap.addEventListener('pointerup', up);
-        btnSwap.addEventListener('pointercancel', up);
-      }
-
-      // Контекстная кнопка ПОДОБРАТЬ
-      if (btnPickup) {
-        btnPickup.addEventListener('pointerdown', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this._pickupQueued = true;
-          window.PulseGame.AudioSys.init();
-        });
-      }
-
-      // Клавиатура для удобства отладки на ПК / хромбуках
+      // ===== 5. Клавиатура для тестов на ПК =====
       window.addEventListener('keydown', (e) => {
         if (!this._active) return;
         this._keys[e.code] = true;
@@ -260,7 +279,7 @@
         dy = (dy / dist) * maxR;
       }
       this.moveX = dx / maxR;
-      this.moveY = -dy / maxR; // вверх экрана = вперед (+1)
+      this.moveY = -dy / maxR;
 
       if (this._joyKnobEl) {
         this._joyKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
@@ -272,9 +291,7 @@
 
     setActive(val) {
       this._active = !!val;
-      if (!val) {
-        this.resetInputs();
-      }
+      if (!val) this.resetInputs();
     },
 
     resetInputs() {
@@ -285,9 +302,12 @@
       this._jumpQueued = false;
       this._slideDashQueued = false;
       this._reloadQueued = false;
-      this._joyPointerId = null;
-      this._lookPointerId = null;
-      this._firePointerId = null;
+      this._swapQueued = false;
+      this._pickupQueued = false;
+      this._joyTouchId = null;
+      this._lookTouchId = null;
+      this._fireTouchId = null;
+      this._mouseLookDown = false;
       if (this._joyKnobEl) this._joyKnobEl.style.transform = 'translate(0px, 0px)';
       if (this._joySprintEl) this._joySprintEl.classList.remove('active');
       const btnAds = document.getElementById('btn-ads');
@@ -297,7 +317,7 @@
     },
 
     syncKeyboardFallback() {
-      if (this._joyPointerId !== null) return;
+      if (this._joyTouchId !== null) return;
       let kx = 0, ky = 0;
       if (this._keys['KeyW'] || this._keys['ArrowUp']) ky += 1;
       if (this._keys['KeyS'] || this._keys['ArrowDown']) ky -= 1;
@@ -318,25 +338,21 @@
       this._jumpQueued = false;
       return v;
     },
-
     consumeSlideDash() {
       const v = this._slideDashQueued;
       this._slideDashQueued = false;
       return v;
     },
-
     consumeReload() {
       const v = this._reloadQueued;
       this._reloadQueued = false;
       return v;
     },
-
     consumeSwap() {
       const v = this._swapQueued;
       this._swapQueued = false;
       return v;
     },
-
     consumePickup() {
       const v = this._pickupQueued;
       this._pickupQueued = false;

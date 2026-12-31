@@ -80,27 +80,16 @@
       scene.background = new THREE.Color(0xcbdbe9);
       scene.fog = new THREE.FogExp2(0xc4d6e6, 0.0068);
 
-      // Оптимизированное освещение: HemisphereLight + один DirectionalLight с тенями 1024x1024
-      const hemi = new THREE.HemisphereLight(0xf3f8ff, 0x3b485a, 0.96);
+      // Легкое быстрое освещение для стабильных 60+ FPS в Android WebView
+      const hemi = new THREE.HemisphereLight(0xf3f8ff, 0x3b485a, 1.02);
       hemi.position.set(0, 60, 0);
       scene.add(hemi);
 
-      const sun = new THREE.DirectionalLight(0xfff5e4, 1.15);
+      const sun = new THREE.DirectionalLight(0xfff5e4, 1.12);
       sun.position.set(36, 58, 28);
-      sun.castShadow = true;
-      sun.shadow.mapSize.width = 1024;
-      sun.shadow.mapSize.height = 1024;
-      sun.shadow.camera.near = 10;
-      sun.shadow.camera.far = 160;
-      const d = 52;
-      sun.shadow.camera.left = -d;
-      sun.shadow.camera.right = d;
-      sun.shadow.camera.top = d;
-      sun.shadow.camera.bottom = -d;
-      sun.shadow.bias = -0.0008;
       scene.add(sun);
 
-      const rim = new THREE.DirectionalLight(0x6bdcff, 0.36);
+      const rim = new THREE.DirectionalLight(0x6bdcff, 0.42);
       rim.position.set(-40, 28, -32);
       scene.add(rim);
 

@@ -71,56 +71,84 @@
       const rig = Models.buildCharacterRig(rigRole);
       const group = rig.root;
 
-      // Оружие в правой руке бота
+      // Мягкая контактная тень под ногами (без тяжелых Shadow Maps)
+      const shadowDisc = new THREE.Mesh(Models.geos.shadowDisc, Models.mats.shadowDiscMat);
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.03;
+      group.add(shadowDisc);
+
+      // Оружие в правой руке бота (rotation.x = -Math.PI/2 => ствол строго вперед -Z при shoulder.x + elbow.x = +90°)
       let heldWeapon = null;
       let muzzleObj = null;
       if (weaponDrop === 'katana') {
         heldWeapon = Models.buildKatana(0.95);
-        heldWeapon.position.set(0, -0.02, -0.06);
-        heldWeapon.rotation.set(Math.PI / 2 + 0.1, 0, 0);
+        heldWeapon.position.set(0, -0.02, 0.0);
+        heldWeapon.rotation.set(-Math.PI / 2 + 0.14, 0, 0);
         rig.rightArm.hand.add(heldWeapon);
       } else if (weaponDrop === 'bat') {
         heldWeapon = Models.buildBat(0.96, true);
-        heldWeapon.position.set(0, -0.02, -0.06);
-        heldWeapon.rotation.set(Math.PI / 2 + 0.15, 0, 0);
+        heldWeapon.position.set(0, -0.02, 0.0);
+        heldWeapon.rotation.set(-Math.PI / 2 + 0.16, 0, 0);
         rig.rightArm.hand.add(heldWeapon);
       } else {
         const gunObj = Models.buildSMG(isSniper, true);
-        gunObj.group.position.set(0, -0.02, -0.08);
-        gunObj.group.rotation.set(Math.PI / 2 - 0.08, 0, 0);
+        gunObj.group.position.set(0, -0.02, 0.04);
+        gunObj.group.rotation.set(-Math.PI / 2, 0, 0);
         rig.rightArm.hand.add(gunObj.group);
         heldWeapon = gunObj.group;
         muzzleObj = gunObj.muzzle;
       }
 
-      // Начальная боевая стойка рук
+      // Начальная боевая стойка рук (анатомически верные знаки суставов)
       if (isMelee) {
         rig.spine.rotation.x = -0.18;
-        rig.leftArm.shoulder.rotation.x = 1.05;
-        rig.leftArm.elbow.rotation.x = -0.9;
-        rig.rightArm.shoulder.rotation.x = 1.15;
+        rig.leftArm.shoulder.rotation.x = 0.82;
+        rig.leftArm.elbow.rotation.x = 0.88;
+        rig.rightArm.shoulder.rotation.x = 1.24;
+        rig.rightArm.elbow.rotation.x = 0.35;
       } else {
-        rig.rightArm.shoulder.rotation.x = 1.38;
-        rig.leftArm.shoulder.rotation.x = 1.2;
-        rig.leftArm.shoulder.rotation.z = 0.3;
-        rig.leftArm.elbow.rotation.x = -0.75;
+        rig.rightArm.shoulder.rotation.x = Math.PI / 2 - 0.06;
+        rig.rightArm.shoulder.rotation.y = -0.06;
+        rig.rightArm.elbow.rotation.x = 0.06;
+        rig.leftArm.shoulder.rotation.x = 1.06;
+        rig.leftArm.shoulder.rotation.y = -0.44;
+        rig.leftArm.shoulder.rotation.z = 0.28;
+        rig.leftArm.elbow.rotation.x = 0.48;
       }
 
-      // Полоска HP над головой
-      const accentHex = isSniper ? 0xff1744 : (weaponDrop === 'katana' ? 0x00e5ff : 0xff6d00);
-      const hpBg = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.06, 0.13),
-        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-      );
-      hpBg.position.y = 2.28;
-      group.add(hpBg);
+      // Компактная полупрозрачная полоска HP над головой (скрыта до первого урона)
+      if (!this._hpBgGeo) {
+        this._hpBgGeo = new THREE.PlaneGeometry(0.84, 0.062);
+        this._hpBgMat = new THREE.MeshBasicMaterial({
+          color: 0x0a101d,
+          transparent: true,
+          opacity: 0.48,
+          side: THREE.DoubleSide
+        });
+        this._hpFillGeo = new THREE.PlaneGeometry(0.78, 0.044);
+        this._hpFillGeo.translate(0.39, 0, 0);
+      }
+
+      const accentHex = isSniper ? 0xff1744 : (weaponDrop === 'katana' ? 0x00e5ff : (weaponDrop === 'bat' ? 0xff6d00 : 0xff5252));
+      const hpGroup = new THREE.Group();
+      hpGroup.position.set(0, 2.22, 0);
+      hpGroup.visible = false;
+
+      const hpBg = new THREE.Mesh(this._hpBgGeo, this._hpBgMat);
+      hpGroup.add(hpBg);
 
       const hpFill = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.98, 0.085),
-        new THREE.MeshBasicMaterial({ color: accentHex, side: THREE.DoubleSide })
+        this._hpFillGeo,
+        new THREE.MeshBasicMaterial({
+          color: accentHex,
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide
+        })
       );
-      hpFill.position.set(0, 2.28, 0.01);
-      group.add(hpFill);
+      hpFill.position.set(-0.39, 0, 0.008);
+      hpGroup.add(hpFill);
+      group.add(hpGroup);
 
       group.position.set(spawn.x, spawn.y, spawn.z);
       this.scene.add(group);
@@ -147,8 +175,11 @@
         group,
         heldWeapon,
         muzzleObj,
+        shadowDisc,
+        hpGroup,
         hpBg,
         hpFill,
+        hpDisplayRatio: 1.0,
         laserLine,
         spawn,
         hp: maxHp,
@@ -276,7 +307,7 @@
       bot.hp -= finalDmg;
       bot.hitFlashTimer = 0.095;
       this._setBotFlash(bot, true);
-      bot.hpFill.scale.x = Math.max(0.001, bot.hp / bot.maxHp);
+      bot.hpGroup.visible = true;
 
       if (heavyKnock && bot.hp > 0) {
         bot.stunTimer = 0.85;
@@ -289,8 +320,8 @@
       if (bot.hp <= 0) {
         bot.alive = false;
         this._setBotFlash(bot, false);
-        bot.hpBg.visible = false;
-        bot.hpFill.visible = false;
+        bot.hpGroup.visible = false;
+        if (bot.shadowDisc) bot.shadowDisc.visible = false;
         if (bot.laserLine) this.scene.remove(bot.laserLine);
 
         // Дроп оружия с убитого melee-бота
@@ -370,8 +401,8 @@
           const w = Math.sin(rg.life * 16) * 0.9;
           rg.rig.leftLeg.hip.rotation.x = w;
           rg.rig.rightLeg.hip.rotation.x = -w;
-          rg.rig.leftLeg.knee.rotation.x = 0.65;
-          rg.rig.rightLeg.knee.rotation.x = 0.45;
+          rg.rig.leftLeg.knee.rotation.x = -0.65;
+          rg.rig.rightLeg.knee.rotation.x = -0.45;
           rg.rig.leftArm.shoulder.rotation.x = -1.2 + w * 0.5;
           rg.rig.rightArm.shoulder.rotation.x = -0.8 - w * 0.5;
 
@@ -432,8 +463,13 @@
           if (b.hitFlashTimer <= 0) this._setBotFlash(b, false);
         }
 
-        b.hpBg.lookAt(camPos);
-        b.hpFill.lookAt(camPos);
+        // Плавное уменьшение полоски здоровья, повернутой к камере
+        if (b.hpGroup.visible) {
+          b.hpGroup.lookAt(camPos);
+          const targetRatio = Math.max(0.001, b.hp / b.maxHp);
+          b.hpDisplayRatio = damp(b.hpDisplayRatio, targetRatio, 10, scaledDt);
+          b.hpFill.scale.x = b.hpDisplayRatio;
+        }
 
         if (b.stunTimer > 0) {
           b.stunTimer -= scaledDt;
@@ -472,17 +508,18 @@
         const s = Math.sin(b.animPhase);
         const c = Math.cos(b.animPhase);
         const amp = Math.min(1.0, spd / 8.0);
+        // Правильные знаки суставов: hip.x > 0 вперед, knee.x < 0 назад!
         r.leftLeg.hip.rotation.x = damp(r.leftLeg.hip.rotation.x, s * 0.78 * amp, 12, dt);
         r.rightLeg.hip.rotation.x = damp(r.rightLeg.hip.rotation.x, -s * 0.78 * amp, 12, dt);
-        r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, Math.max(0.08, -c * 0.7 * amp + 0.35), 12, dt);
-        r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, Math.max(0.08, c * 0.7 * amp + 0.35), 12, dt);
-        r.spine.rotation.x = damp(r.spine.rotation.x, b.isMelee ? -0.24 : -0.08, 10, dt);
+        r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, -Math.max(0.08, (-c * 0.70 + 0.45) * amp), 12, dt);
+        r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, -Math.max(0.08, (c * 0.70 + 0.45) * amp), 12, dt);
+        r.spine.rotation.x = damp(r.spine.rotation.x, b.isMelee ? -0.20 : -0.06, 10, dt);
       } else {
         b.animPhase += dt * 2.0;
         r.leftLeg.hip.rotation.x = damp(r.leftLeg.hip.rotation.x, 0, 10, dt);
         r.rightLeg.hip.rotation.x = damp(r.rightLeg.hip.rotation.x, 0, 10, dt);
-        r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, 0.08, 10, dt);
-        r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, 0.08, 10, dt);
+        r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, -0.08, 10, dt);
+        r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, -0.08, 10, dt);
         r.spine.rotation.x = damp(r.spine.rotation.x, Math.sin(b.animPhase) * 0.03, 8, dt);
       }
 
@@ -490,11 +527,13 @@
         if (b.swingAnim > 0) {
           b.swingAnim -= dt * 4.2;
           const p = 1 - Math.max(0, b.swingAnim);
-          r.rightArm.shoulder.rotation.y = -1.2 + p * 2.5;
-          r.rightArm.shoulder.rotation.x = 1.45;
+          r.rightArm.shoulder.rotation.y = -1.2 + p * 2.4;
+          r.rightArm.shoulder.rotation.x = Math.PI / 2;
+          r.rightArm.elbow.rotation.x = 0.08;
         } else {
-          r.rightArm.shoulder.rotation.y = damp(r.rightArm.shoulder.rotation.y, 0.15, 10, dt);
-          r.rightArm.shoulder.rotation.x = damp(r.rightArm.shoulder.rotation.x, 1.15, 10, dt);
+          r.rightArm.shoulder.rotation.y = damp(r.rightArm.shoulder.rotation.y, 0.12, 10, dt);
+          r.rightArm.shoulder.rotation.x = damp(r.rightArm.shoulder.rotation.x, 1.24, 10, dt);
+          r.rightArm.elbow.rotation.x = damp(r.rightArm.elbow.rotation.x, 0.35, 10, dt);
         }
       }
     },
