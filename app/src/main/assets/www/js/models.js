@@ -47,45 +47,170 @@
       const woodTex = createWoodCarbonTexture(false);
       const carbonTex = createWoodCarbonTexture(true);
 
-      // Оптимизированный пул материалов (MeshPhongMaterial / MeshLambertMaterial работают
-      // в 2–3× быстрее тяжелых PBR-шейдеров на мобильных WebView, сохраняя блеск и объем!)
+      const T = window.PulseGame.Textures;
+      if (T && !T._cache) T.init(null);
+      const tex = T ? (n) => T.get(n) : () => null;
+      const tCarbon = tex('carbonArmor');
+      const tHeroPlate = tex('heroPlate');
+      const tGunMetal = tex('gunMetal');
+      const tGunBody = tex('gunBody');
+      const tWrap = tex('katanaWrap');
+      const tWood = tex('batWood');
+
+      // Детализированные PBR-материалы с процедурными картами map + bumpMap + roughnessMap
       this.mats = {
         // Главный герой
-        heroSuit: new THREE.MeshLambertMaterial({ color: 0x223044 }),
-        heroArmor: new THREE.MeshPhongMaterial({ color: 0xeef3f9, specular: 0x89c4f4, shininess: 48 }),
-        heroArmorTrim: new THREE.MeshPhongMaterial({ color: 0x162232, specular: 0x456080, shininess: 38 }),
-        heroVisor: new THREE.MeshPhongMaterial({ color: 0x051829, specular: 0x00e5ff, shininess: 110, emissive: 0x007b99 }),
+        heroSuit: new THREE.MeshStandardMaterial({
+          map: tCarbon ? tCarbon.map : null,
+          bumpMap: tCarbon ? tCarbon.bumpMap : null,
+          bumpScale: 0.03,
+          roughnessMap: tCarbon ? tCarbon.roughnessMap : null,
+          roughness: 0.72,
+          metalness: 0.22
+        }),
+        heroArmor: new THREE.MeshStandardMaterial({
+          map: tHeroPlate ? tHeroPlate.map : null,
+          bumpMap: tHeroPlate ? tHeroPlate.bumpMap : null,
+          bumpScale: 0.025,
+          roughnessMap: tHeroPlate ? tHeroPlate.roughnessMap : null,
+          roughness: 0.48,
+          metalness: 0.26
+        }),
+        heroArmorTrim: new THREE.MeshStandardMaterial({
+          map: tGunMetal ? tGunMetal.map : null,
+          bumpMap: tGunMetal ? tGunMetal.bumpMap : null,
+          bumpScale: 0.03,
+          roughnessMap: tGunMetal ? tGunMetal.roughnessMap : null,
+          roughness: 0.45,
+          metalness: 0.38
+        }),
+        heroVisor: new THREE.MeshStandardMaterial({
+          color: 0x05243b,
+          emissive: 0x00b8d4,
+          emissiveIntensity: 0.85,
+          roughness: 0.14,
+          metalness: 0.42
+        }),
         neonCyan: new THREE.MeshBasicMaterial({ color: 0x00e5ff }),
         neonOrange: new THREE.MeshBasicMaterial({ color: 0xff6d00 }),
         neonRed: new THREE.MeshBasicMaterial({ color: 0xff1744 }),
 
         // Враги
-        botSuit: new THREE.MeshLambertMaterial({ color: 0x151a22 }),
-        botArmorAssault: new THREE.MeshPhongMaterial({ color: 0x3b4554, specular: 0x6b7c93, shininess: 36 }),
-        botArmorSniper: new THREE.MeshPhongMaterial({ color: 0x232a35, specular: 0x4a5568, shininess: 30 }),
-        botCloak: new THREE.MeshLambertMaterial({ color: 0x1a202b, side: THREE.DoubleSide }),
-        botArmorKatana: new THREE.MeshPhongMaterial({ color: 0x1b3446, specular: 0x00c8ff, shininess: 52 }),
-        botArmorBat: new THREE.MeshPhongMaterial({ color: 0x462c20, specular: 0xff9100, shininess: 42 }),
+        botSuit: new THREE.MeshStandardMaterial({
+          map: tCarbon ? tCarbon.map : null,
+          bumpMap: tCarbon ? tCarbon.bumpMap : null,
+          bumpScale: 0.028,
+          color: 0x8f9ab0,
+          roughness: 0.78,
+          metalness: 0.20
+        }),
+        botArmorAssault: new THREE.MeshStandardMaterial({
+          map: tGunBody ? tGunBody.map : null,
+          bumpMap: tGunBody ? tGunBody.bumpMap : null,
+          bumpScale: 0.03,
+          color: 0x9aa9be,
+          roughness: 0.56,
+          metalness: 0.28
+        }),
+        botArmorSniper: new THREE.MeshStandardMaterial({
+          map: tCarbon ? tCarbon.map : null,
+          bumpMap: tCarbon ? tCarbon.bumpMap : null,
+          bumpScale: 0.03,
+          color: 0x6f7c91,
+          roughness: 0.62,
+          metalness: 0.25
+        }),
+        botCloak: new THREE.MeshStandardMaterial({
+          color: 0x1a202b,
+          roughness: 0.92,
+          metalness: 0.05,
+          side: THREE.DoubleSide
+        }),
+        botArmorKatana: new THREE.MeshStandardMaterial({
+          map: tCarbon ? tCarbon.map : null,
+          bumpMap: tCarbon ? tCarbon.bumpMap : null,
+          bumpScale: 0.03,
+          color: 0x56c3ff,
+          roughness: 0.42,
+          metalness: 0.32
+        }),
+        botArmorBat: new THREE.MeshStandardMaterial({
+          map: tCarbon ? tCarbon.map : null,
+          bumpMap: tCarbon ? tCarbon.bumpMap : null,
+          bumpScale: 0.03,
+          color: 0xff9f56,
+          roughness: 0.48,
+          metalness: 0.28
+        }),
         botHitFlash: new THREE.MeshBasicMaterial({ color: 0xffebd2 }),
 
         // Оружие
-        gunMetal: new THREE.MeshPhongMaterial({ color: 0x1f2733, specular: 0x6f859e, shininess: 72 }),
-        gunBody: new THREE.MeshPhongMaterial({ color: 0x344052, specular: 0x5c718c, shininess: 42 }),
+        gunMetal: new THREE.MeshStandardMaterial({
+          map: tGunMetal ? tGunMetal.map : null,
+          bumpMap: tGunMetal ? tGunMetal.bumpMap : null,
+          bumpScale: 0.032,
+          roughnessMap: tGunMetal ? tGunMetal.roughnessMap : null,
+          roughness: 0.42,
+          metalness: 0.42
+        }),
+        gunBody: new THREE.MeshStandardMaterial({
+          map: tGunBody ? tGunBody.map : null,
+          bumpMap: tGunBody ? tGunBody.bumpMap : null,
+          bumpScale: 0.03,
+          roughnessMap: tGunBody ? tGunBody.roughnessMap : null,
+          roughness: 0.50,
+          metalness: 0.32
+        }),
         gunAccent: new THREE.MeshBasicMaterial({ color: 0x00e5ff }),
         holoGlass: new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
-        katanaSteel: new THREE.MeshPhongMaterial({ color: 0xe6f6ff, specular: 0xffffff, shininess: 120 }),
-        katanaWrap: new THREE.MeshLambertMaterial({ color: 0x141b26 }),
-        tsubaGold: new THREE.MeshPhongMaterial({ color: 0xd9a948, specular: 0xffe49e, shininess: 90 }),
-        batWood: new THREE.MeshPhongMaterial({ map: woodTex, specular: 0xe5c09b, shininess: 32 }),
-        batCarbon: new THREE.MeshPhongMaterial({ map: carbonTex, specular: 0x8fa3bd, shininess: 65 }),
-        batMetal: new THREE.MeshPhongMaterial({ color: 0xd0d9e5, specular: 0xffffff, shininess: 95 }),
-        shellBrass: new THREE.MeshPhongMaterial({ color: 0xeab308, specular: 0xfff3a1, shininess: 85 }),
+        katanaSteel: new THREE.MeshStandardMaterial({
+          map: tGunBody ? tGunBody.map : null,
+          bumpMap: tGunBody ? tGunBody.bumpMap : null,
+          bumpScale: 0.015,
+          color: 0xedf9ff,
+          roughness: 0.18,
+          metalness: 0.46
+        }),
+        katanaWrap: new THREE.MeshStandardMaterial({
+          map: tWrap ? tWrap.map : null,
+          bumpMap: tWrap ? tWrap.bumpMap : null,
+          bumpScale: 0.06,
+          roughness: 0.85,
+          metalness: 0.08
+        }),
+        tsubaGold: new THREE.MeshStandardMaterial({
+          color: 0xdfb14d,
+          emissive: 0x3b2600,
+          roughness: 0.28,
+          metalness: 0.45
+        }),
+        batWood: new THREE.MeshStandardMaterial({
+          map: tWood ? tWood.map : woodTex,
+          bumpMap: tWood ? tWood.bumpMap : null,
+          bumpScale: 0.04,
+          roughness: 0.58,
+          metalness: 0.08
+        }),
+        batCarbon: new THREE.MeshStandardMaterial({
+          map: tCarbon ? tCarbon.map : carbonTex,
+          bumpMap: tCarbon ? tCarbon.bumpMap : null,
+          bumpScale: 0.035,
+          roughness: 0.42,
+          metalness: 0.32
+        }),
+        batMetal: new THREE.MeshStandardMaterial({
+          map: tGunBody ? tGunBody.map : null,
+          color: 0xd9e3ef,
+          roughness: 0.26,
+          metalness: 0.42
+        }),
+        shellBrass: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.30, metalness: 0.48 }),
         muzzleCore: new THREE.MeshBasicMaterial({ color: 0xfff5c0, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
         muzzleOuter: new THREE.MeshBasicMaterial({ color: 0xff8c00, transparent: true, opacity: 0.80, side: THREE.DoubleSide, depthWrite: false }),
         shieldEnergy: new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.44, side: THREE.DoubleSide }),
         shieldOrange: new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.44, side: THREE.DoubleSide }),
         dustMat: new THREE.MeshBasicMaterial({ color: 0xd8e3ee, transparent: true, opacity: 0.52, depthWrite: false }),
-        shadowDiscMat: new THREE.MeshBasicMaterial({ color: 0x0b1220, transparent: true, opacity: 0.30, depthWrite: false })
+        shadowDiscMat: new THREE.MeshBasicMaterial({ color: 0x0b1220, transparent: true, opacity: 0.32, depthWrite: false })
       };
 
       // ===== Общие обтекаемые BufferGeometry (Capsule / Sphere / Lathe / Extrude) =====

@@ -509,9 +509,15 @@
       if (this.pos.x > lim) this.pos.x = lim;
       if (this.pos.z < -lim) this.pos.z = -lim;
       if (this.pos.z > lim) this.pos.z = lim;
-      if (this.pos.y < -8) {
-        this.pos.set(0, 6.2, 0);
-        this.vel.set(0, 0, 0);
+      const killY = Arena.killY !== undefined ? Arena.killY : -14;
+      if (this.pos.y < killY) {
+        if (Arena.hasAbyss) {
+          this.takeDamage(this.maxHp);
+        } else {
+          const sp = (Arena.playerSpawns && Arena.playerSpawns[0]) || { x: 0, y: 6.2, z: 0 };
+          this.pos.set(sp.x, sp.y + 1.0, sp.z);
+          this.vel.set(0, 0, 0);
+        }
       }
 
       this.speed = Math.hypot(this.vel.x, this.vel.z);
@@ -594,7 +600,7 @@
     },
 
     _resolveVertical(Arena, prevY) {
-      let bestFloorY = 0;
+      let bestFloorY = Arena.hasAbyss ? (Arena.floorBaseY !== undefined ? Arena.floorBaseY : -999) : 0;
       let onSlopeNow = false;
       let slopeDot = 0;
       const r = PLAYER_RADIUS * 0.85;

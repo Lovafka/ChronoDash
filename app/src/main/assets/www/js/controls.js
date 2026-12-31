@@ -1,11 +1,11 @@
 /**
- * Полностью переписанный модуль сенсорного управления (Multi-Touch Fix).
- * Каждый палец жестко привязан к уникальному touch.identifier:
- * - Палец на левом стике управляет только движением (+ авто-спринт)
- * - Любой свободный палец в правой части экрана (включая зажатие и скольжение по кнопке Огонь)
- *   плавно вращает камеру без рывков и конфликтов
- * - Стандартные жесты браузера отключены (preventDefault, touch-action: none, user-select: none)
- * - Сохранена поддержка мыши/клавиатуры для проверки на ПК
+ * Глобальный модуль сквозного Multi-Touch управления ChronoDash.
+ * - Все обёртки HUD прозрачны для касаний (pointer-events: none)
+ * - Глобальный обработчик на document отслеживает КАЖДОЕ касание в правой части экрана
+ *   (clientX > innerWidth * 0.4), включая касания поверх кнопок Огонь / ADS / Прыжок / Подкат,
+ *   и плавно вращает камеру (в ADS множитель 0.65× для точной наводки)
+ * - Левый стик полностью изолирован по _joyTouchId
+ * - Нативная поддержка клавиатуры и мыши для отладки на ПК
  */
 (function () {
   window.PulseGame = window.PulseGame || {};
@@ -16,6 +16,7 @@
     firing: false,
     ads: false,
     sensitivity: 0.0052,
+    adsSensMultiplier: 0.65,
 
     _jumpQueued: false,
     _slideDashQueued: false,
@@ -23,7 +24,7 @@
     _swapQueued: false,
     _pickupQueued: false,
 
-    // Уникальные touch.identifier для независимых пальцев
+    // Независимые идентификаторы пальцев
     _joyTouchId: null,
     _joyOriginX: 0,
     _joyOriginY: 0,
@@ -34,8 +35,6 @@
     _lookLastY: 0,
 
     _fireTouchId: null,
-    _fireLastX: 0,
-    _fireLastY: 0,
 
     // Mouse fallback для ПК
     _mouseLookDown: false,
@@ -55,7 +54,6 @@
       this._joySprintEl = document.getElementById('joy-sprint-ring');
 
       const joyZone = document.getElementById('joy-zone');
-      const lookZone = document.getElementById('look-zone');
       const btnFire = document.getElementById('btn-fire');
       const btnJump = document.getElementById('btn-jump');
       const btnSlide = document.getElementById('btn-slide');
@@ -64,7 +62,7 @@
       const btnSwap = document.getElementById('btn-swap');
       const btnPickup = document.getElementById('btn-pickup');
 
-      // Блокируем контекстное меню и случайные системные жесты WebView
+      // Блокируем контекстное меню и системное выделение WebView
       document.addEventListener('contextmenu', (e) => e.preventDefault());
 
       const findTouch = (touchList, id) => {
@@ -74,7 +72,18 @@
         return null;
       };
 
-      // ===== 1. ЛЕВЫЙ СТИК (только touch.identifier) =====
+      const isIgnoredForLook = (target) => {
+        if (!target || !target.closest) return false;
+        return !!(
+          target.closest('#joy-zone') ||
+          target.closest('#btn-pause') ||
+          target.closest('#menu-overlay') ||
+          target.closest('#pause-overlay') ||
+          target.closest('#gameover-overlay')
+        );
+      };
+
+      // ===== 1. ЛЕВЫЙ СТИК (изолирован по _joyTouchId) =====
       if (joyZone) {
         joyZone.addEventListener('touchstart', (e) => {
           if (!this._active) return;
@@ -91,7 +100,7 @@
         }, { passive: false });
 
         joyZone.addEventListener('touchmove', (e) => {
-          if (this._joyTouchId === null) return;
+          if (!this._active || this._joyTouchId === null) return;
           const t = findTouch(e.changedTouches, this._joyTouchId);
           if (!t) return;
           e.preventDefault();
@@ -112,92 +121,98 @@
         joyZone.addEventListener('touchcancel', endJoyTouch, { passive: false });
       }
 
-      // ===== 2. ПРАВАЯ ЗОНА СВАЙПА КАМЕРЫ =====
-      if (lookZone) {
-        lookZone.addEventListener('touchstart', (e) => {
-          if (!this._active) return;
-          e.preventDefault();
-          if (this._lookTouchId !== null) return;
-          const t = e.changedTouches[0];
-          if (!t || t.identifier === this._joyTouchId) return;
-          this._lookTouchId = t.identifier;
-          this._lookLastX = t.clientX;
-          this._lookLastY = t.clientY;
-        }, { passive: false });
+      // ===== 2. ГЛОБАЛЬНЫЙ СКВОЗНОЙ ОБРАБОТЧИК КАМЕРЫ (работает НА ЛЮБОЙ кнопке справа и в ADS!) =====
+      document.addEventListener('touchstart', (e) => {
+        if (!this._active) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === this._joyTouchId) continue;
+          if (isIgnoredForLook(t.target)) continue;
+          // Любое касание в правой части (> 40% ширины) может вращать камеру — включая Огонь, ADS, Прыжок, Подкат!
+          if (t.clientX > window.innerWidth * 0.4 && this._lookTouchId === null) {
+            this._lookTouchId = t.identifier;
+            this._lookLastX = t.clientX;
+            this._lookLastY = t.clientY;
+            break;
+          }
+        }
+      }, { passive: true });
 
-        lookZone.addEventListener('touchmove', (e) => {
-          if (this._lookTouchId === null) return;
-          const t = findTouch(e.changedTouches, this._lookTouchId);
-          if (!t) return;
-          e.preventDefault();
-          const dx = t.clientX - this._lookLastX;
-          const dy = t.clientY - this._lookLastY;
-          this._lookLastX = t.clientX;
-          this._lookLastY = t.clientY;
-          window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity);
-        }, { passive: false });
+      document.addEventListener('touchmove', (e) => {
+        if (!this._active || this._lookTouchId === null) return;
+        const t = findTouch(e.changedTouches, this._lookTouchId);
+        if (!t) return;
+        e.preventDefault();
+        const dx = t.clientX - this._lookLastX;
+        const dy = t.clientY - this._lookLastY;
+        this._lookLastX = t.clientX;
+        this._lookLastY = t.clientY;
+        // В режиме ADS плавный множитель 0.65× для точной наводки
+        const sens = this.ads ? this.sensitivity * this.adsSensMultiplier : this.sensitivity;
+        window.PulseGame.CamSys.applyLookDelta(dx, dy, sens);
+      }, { passive: false });
 
-        const endLookTouch = (e) => {
-          if (this._lookTouchId === null) return;
-          if (!findTouch(e.changedTouches, this._lookTouchId)) return;
-          e.preventDefault();
+      const endGlobalLook = (e) => {
+        if (this._lookTouchId === null) return;
+        if (findTouch(e.changedTouches, this._lookTouchId)) {
           this._lookTouchId = null;
-        };
-        lookZone.addEventListener('touchend', endLookTouch, { passive: false });
-        lookZone.addEventListener('touchcancel', endLookTouch, { passive: false });
+          // Если на экране остался другой палец справа (например, зажатый Огонь) — плавно передаём управление ему
+          if (e.touches) {
+            for (let i = 0; i < e.touches.length; i++) {
+              const other = e.touches[i];
+              if (other.identifier !== this._joyTouchId &&
+                  !isIgnoredForLook(other.target) &&
+                  other.clientX > window.innerWidth * 0.4) {
+                this._lookTouchId = other.identifier;
+                this._lookLastX = other.clientX;
+                this._lookLastY = other.clientY;
+                break;
+              }
+            }
+          }
+        }
+      };
+      document.addEventListener('touchend', endGlobalLook, { passive: true });
+      document.addEventListener('touchcancel', endGlobalLook, { passive: true });
 
-        // Mouse fallback для десктопа
-        lookZone.addEventListener('mousedown', (e) => {
-          if (!this._active) return;
+      // Mouse fallback для ПК (не перебивает кнопки и меню)
+      document.addEventListener('mousedown', (e) => {
+        if (!this._active) return;
+        if (isIgnoredForLook(e.target)) return;
+        if (e.clientX > window.innerWidth * 0.4) {
           this._mouseLookDown = true;
           this._mouseLastX = e.clientX;
           this._mouseLastY = e.clientY;
-        });
-        window.addEventListener('mousemove', (e) => {
-          if (!this._active || !this._mouseLookDown) return;
-          const dx = e.clientX - this._mouseLastX;
-          const dy = e.clientY - this._mouseLastY;
-          this._mouseLastX = e.clientX;
-          this._mouseLastY = e.clientY;
-          window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity);
-        });
-        window.addEventListener('mouseup', () => { this._mouseLookDown = false; });
-      }
+        }
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!this._active || !this._mouseLookDown) return;
+        const dx = e.clientX - this._mouseLastX;
+        const dy = e.clientY - this._mouseLastY;
+        this._mouseLastX = e.clientX;
+        this._mouseLastY = e.clientY;
+        const sens = this.ads ? this.sensitivity * this.adsSensMultiplier : this.sensitivity;
+        window.PulseGame.CamSys.applyLookDelta(dx, dy, sens);
+      });
+      window.addEventListener('mouseup', () => { this._mouseLookDown = false; });
 
-      // ===== 3. КНОПКА ОГОНЬ (одновременный огонь + плавная доводка камеры тем же пальцем!) =====
+      // ===== 3. КНОПКА ОГОНЬ (БЕЗ stopPropagation — палец также вращает камеру глобально!) =====
       if (btnFire) {
         btnFire.addEventListener('touchstart', (e) => {
           if (!this._active) return;
           e.preventDefault();
-          e.stopPropagation();
           const t = e.changedTouches[0];
           if (!t) return;
           this._fireTouchId = t.identifier;
-          this._fireLastX = t.clientX;
-          this._fireLastY = t.clientY;
           this.firing = true;
           btnFire.classList.add('pressed');
           window.PulseGame.AudioSys.init();
-        }, { passive: false });
-
-        btnFire.addEventListener('touchmove', (e) => {
-          if (this._fireTouchId === null) return;
-          const t = findTouch(e.changedTouches, this._fireTouchId);
-          if (!t) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const dx = t.clientX - this._fireLastX;
-          const dy = t.clientY - this._fireLastY;
-          this._fireLastX = t.clientX;
-          this._fireLastY = t.clientY;
-          window.PulseGame.CamSys.applyLookDelta(dx, dy, this.sensitivity * 0.94);
         }, { passive: false });
 
         const endFireTouch = (e) => {
           if (this._fireTouchId === null) return;
           if (!findTouch(e.changedTouches, this._fireTouchId)) return;
           e.preventDefault();
-          e.stopPropagation();
           this._fireTouchId = null;
           this.firing = false;
           btnFire.classList.remove('pressed');
@@ -205,7 +220,6 @@
         btnFire.addEventListener('touchend', endFireTouch, { passive: false });
         btnFire.addEventListener('touchcancel', endFireTouch, { passive: false });
 
-        // Mouse fallback
         btnFire.addEventListener('mousedown', (e) => {
           if (!this._active) return;
           e.preventDefault();
@@ -221,18 +235,17 @@
         });
       }
 
-      // ===== 4. Вспомогательный биндер кнопок с touch + mouse =====
+      // ===== 4. Вспомогательный биндер кнопок (БЕЗ stopPropagation — сквозной поворот камеры работает!) =====
       const bindTapBtn = (el, onDown, toggleClass) => {
         if (!el) return;
         const press = (e) => {
           if (!this._active) return;
           e.preventDefault();
-          e.stopPropagation();
           onDown();
           if (toggleClass !== false) el.classList.add('pressed');
           window.PulseGame.AudioSys.init();
         };
-        const release = (e) => {
+        const release = () => {
           if (toggleClass !== false) el.classList.remove('pressed');
         };
         el.addEventListener('touchstart', press, { passive: false });

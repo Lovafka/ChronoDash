@@ -163,7 +163,7 @@ html, body {
   top: 0;
   width: 56vw;
   height: 100vh;
-  pointer-events: auto;
+  pointer-events: none;
   touch-action: none;
 }
 
@@ -243,6 +243,7 @@ html, body {
   position: fixed;
   left: var(--safe-l);
   top: var(--safe-t);
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -366,12 +367,14 @@ html, body {
   position: fixed;
   right: var(--safe-r);
   top: var(--safe-t);
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 .hud-stats-card {
+  pointer-events: none;
   background: var(--bg-glass);
   border: 1px solid var(--border-light);
   border-radius: 10px;
@@ -491,6 +494,7 @@ html, body {
   position: fixed;
   right: calc(var(--safe-r) + 194px);
   bottom: calc(var(--safe-b) + 14px);
+  pointer-events: none;
   background: var(--bg-glass);
   border: 1px solid var(--border-light);
   border-radius: 10px;
@@ -868,6 +872,77 @@ html, body {
   box-shadow: 0 0 18px rgba(255, 23, 68, 0.25);
 }
 
+.map-switch-block {
+  width: 100%;
+}
+
+.map-selector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.map-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 54px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  padding: 8px 6px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.map-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.map-accent-rooftops { background: linear-gradient(90deg, #00e5ff, #ff2d95); }
+.map-accent-foundry  { background: linear-gradient(90deg, #ff8f00, #3498a8); }
+.map-accent-zen      { background: linear-gradient(90deg, #ff2a38, #f4c456); }
+
+.map-card strong {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  line-height: 1.1;
+}
+
+.map-card small {
+  font-size: 9px;
+  color: var(--muted);
+  line-height: 1.1;
+}
+
+.map-card.active[data-map="rooftops"] {
+  background: rgba(0, 229, 255, 0.16);
+  border-color: #00e5ff;
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.25);
+}
+
+.map-card.active[data-map="foundry"] {
+  background: rgba(255, 143, 0, 0.18);
+  border-color: #ff8f00;
+  box-shadow: 0 0 16px rgba(255, 143, 0, 0.25);
+}
+
+.map-card.active[data-map="zen"] {
+  background: rgba(244, 196, 86, 0.18);
+  border-color: #f4c456;
+  box-shadow: 0 0 16px rgba(244, 196, 86, 0.26);
+}
+
 .primary-btn {
   width: 100%;
   min-height: 50px;
@@ -985,7 +1060,9 @@ html, body {
 }
 
 @media (max-height: 430px) {
-  .panel { padding: 14px 20px; gap: 10px; }
-  .game-title { font-size: 32px; }
+  .panel { padding: 11px 18px; gap: 7px; }
+  .game-title { font-size: 30px; }
+  .mode-btn { min-height: 44px; padding: 5px 8px; }
+  .map-card { min-height: 44px; padding: 6px 4px 5px; }
   .ammo-widget { right: calc(var(--safe-r) + 196px); }
 }

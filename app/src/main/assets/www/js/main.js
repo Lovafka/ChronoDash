@@ -15,6 +15,7 @@
   let fpsFrames = 0;
   let currentFps = 60;
   let rafId = null;
+  let selectedMapId = 'rooftops';
 
   const G = window.PulseGame;
 
@@ -27,15 +28,15 @@
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    // Отключаем тяжелые тени в реальном времени для стабильных 60+ FPS на Android WebView
     renderer.shadowMap.enabled = false;
     renderer.toneMapping = THREE.NoToneMapping;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.15, 280);
+    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.15, 320);
 
+    G.Textures.init(renderer);
     G.Models.init();
-    G.Arena.build(scene);
+    G.Arena.build(scene, selectedMapId);
     G.Loot.init(scene);
     G.Player.build(scene);
     G.CamSys.init(camera);
@@ -47,6 +48,7 @@
     // Стартовый обзор арены для живого меню
     G.Bots.reset();
     G.HUD.syncModeToggles(G.TimeMode.mode);
+    G.HUD.syncMapSelector(selectedMapId);
     G.HUD.showScreen('menu');
 
     window.addEventListener('resize', onResize);
@@ -141,6 +143,20 @@
       btn.addEventListener('click', () => {
         G.TimeMode.setMode(btn.dataset.mode);
         G.HUD.syncModeToggles(G.TimeMode.mode);
+      });
+    });
+
+    // Селектор 3 паркур-арен с мгновенным живым предпросмотром позади меню
+    document.querySelectorAll('.map-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.map;
+        if (!id || id === selectedMapId) return;
+        selectedMapId = id;
+        G.HUD.syncMapSelector(selectedMapId);
+        G.Arena.build(scene, selectedMapId);
+        G.Loot.reset();
+        G.Bots.reset();
+        G.Player.reset();
       });
     });
 

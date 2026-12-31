@@ -59,6 +59,12 @@
       }
     },
 
+    syncMapSelector(mapId) {
+      document.querySelectorAll('.map-card').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.map === mapId);
+      });
+    },
+
     showHitMarker(isKill, isHeadshot) {
       const hm = this.els['hitmarker'];
       if (!hm) return;

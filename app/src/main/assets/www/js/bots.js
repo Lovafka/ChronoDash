@@ -550,8 +550,15 @@
         b.movingSpeed = speedVal;
         const rushSpd = speedVal * scaledDt;
         const lim = window.PulseGame.ARENA_HALF - 2.2;
-        b.group.position.x = Math.max(-lim, Math.min(lim, b.group.position.x + (dx / flatDist) * rushSpd));
-        b.group.position.z = Math.max(-lim, Math.min(lim, b.group.position.z + (dz / flatDist) * rushSpd));
+        const Arena = window.PulseGame.Arena;
+        const nx = Math.max(-lim, Math.min(lim, b.group.position.x + (dx / flatDist) * rushSpd));
+        const nz = Math.max(-lim, Math.min(lim, b.group.position.z + (dz / flatDist) * rushSpd));
+        if (!Arena.hasAbyss || Arena.isOverSolid(nx, nz)) {
+          b.group.position.x = nx;
+          b.group.position.z = nz;
+        } else {
+          b.movingSpeed = 0;
+        }
 
         if (b.group.position.y <= b.baseY + 0.05 && Math.random() < scaledDt * 0.9) {
           b.hopVelY = 7.4;
