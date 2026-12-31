@@ -332,19 +332,19 @@
           card.style.setProperty('--c-b', cs.accent2);
           card.innerHTML = `
             <div class="case-glow-bar"></div>
-            <div class="case-head">
+            <div class="case-info">
               <strong>${cs.nameRu}</strong>
-              <span class="case-price">${cs.price} CR</span>
+              <div class="case-desc">${cs.desc}</div>
+              <div class="case-odds">
+                ${cs.odds.common ? `<span class="odd-pill common">Обычн. ${cs.odds.common}%</span>` : ''}
+                ${cs.odds.rare ? `<span class="odd-pill rare">Редк. ${cs.odds.rare}%</span>` : ''}
+                ${cs.odds.epic ? `<span class="odd-pill epic">Эпик ${cs.odds.epic}%</span>` : ''}
+                ${cs.odds.legendary ? `<span class="odd-pill legendary">Лег. ${cs.odds.legendary}%</span>` : ''}
+              </div>
             </div>
-            <div class="case-desc">${cs.desc}</div>
-            <div class="case-odds">
-              ${cs.odds.common ? `<span class="odd-pill common">${cs.odds.common}%</span>` : ''}
-              ${cs.odds.rare ? `<span class="odd-pill rare">${cs.odds.rare}%</span>` : ''}
-              ${cs.odds.epic ? `<span class="odd-pill epic">${cs.odds.epic}%</span>` : ''}
-              ${cs.odds.legendary ? `<span class="odd-pill legendary">${cs.odds.legendary}%</span>` : ''}
-            </div>
-            <button class="case-open-btn ${canAfford ? '' : 'disabled'}" data-case="${cs.id}">
-              ${canAfford ? 'ОТКРЫТЬ КЕЙС' : 'НЕДОСТАТОЧНО CR'}
+            <button class="case-open-btn ${canAfford ? '' : 'disabled'}" data-case="${cs.id}" ${canAfford ? '' : 'disabled'}>
+              <span class="open-lbl">ОТКРЫТЬ</span>
+              <span class="open-price">— ${cs.price} CR</span>
             </button>
           `;
           const btn = card.querySelector('.case-open-btn');

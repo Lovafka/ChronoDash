@@ -1245,6 +1245,8 @@ html, body {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  max-height: calc(100vh - 70px);
+  overflow: hidden;
   background: rgba(10, 17, 29, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
@@ -1253,6 +1255,7 @@ html, body {
 }
 
 .armory-tabs {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
@@ -1278,17 +1281,24 @@ html, body {
 }
 
 .armory-scroll {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: calc(100vh - 140px);
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-right: 2px;
+  padding-right: 4px;
+  padding-bottom: 24px;
   touch-action: pan-y;
 }
 
 /* Карточки скинов с редкостью */
 .skin-card {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1297,6 +1307,7 @@ html, body {
   border: 1.5px solid var(--r-col, #3b82f6);
   background: rgba(255, 255, 255, 0.04);
   cursor: pointer;
+  touch-action: pan-y;
   transition: transform 0.08s ease, box-shadow 0.12s ease;
 }
 
@@ -1356,18 +1367,22 @@ html, body {
 .skin-status.ow { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .skin-status.lk { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
 
-/* Карточки кейсов */
+/* Компактные двухколоночные карточки кейсов (не сжимаются и не обрезаются) */
 .case-card {
   position: relative;
+  flex-shrink: 0;
   overflow: hidden;
   border-radius: 12px;
   border: 1.5px solid var(--c-a, #3b82f6);
-  background: linear-gradient(135deg, rgba(16, 26, 44, 0.9), rgba(26, 20, 42, 0.85));
-  padding: 12px;
+  background: linear-gradient(135deg, rgba(16, 26, 44, 0.92), rgba(26, 20, 42, 0.88));
+  padding: 10px 14px;
   display: flex;
-  flex-direction: column;
-  gap: 7px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   text-align: left;
+  touch-action: pan-y;
 }
 
 .case-glow-bar {
@@ -1375,71 +1390,91 @@ html, body {
   top: 0;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 3.5px;
   background: linear-gradient(90deg, var(--c-a), var(--c-b));
 }
 
-.case-head {
+.case-info {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
 }
 
-.case-head strong {
+.case-info strong {
   font-size: 13px;
   font-weight: 900;
   color: #fff;
-}
-
-.case-price {
-  font-size: 12px;
-  font-weight: 900;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.16);
-  padding: 3px 8px;
-  border-radius: 99px;
+  line-height: 1.15;
 }
 
 .case-desc {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--muted);
+  line-height: 1.25;
 }
 
 .case-odds {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
+  margin-top: 2px;
 }
 
 .odd-pill {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 900;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
 }
 
-.odd-pill.common    { background: rgba(59, 130, 246, 0.25); color: #93c5fd; }
-.odd-pill.rare      { background: rgba(168, 85, 247, 0.25); color: #d8b4fe; }
-.odd-pill.epic      { background: rgba(255, 46, 151, 0.26); color: #f9a8d4; }
-.odd-pill.legendary { background: rgba(251, 191, 36, 0.28); color: #fde68a; }
+.odd-pill.common    { background: rgba(59, 130, 246, 0.25); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35); }
+.odd-pill.rare      { background: rgba(168, 85, 247, 0.25); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); }
+.odd-pill.epic      { background: rgba(255, 46, 151, 0.26); color: #f9a8d4; border: 1px solid rgba(255, 46, 151, 0.38); }
+.odd-pill.legendary { background: rgba(251, 191, 36, 0.28); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
 
 .case-open-btn {
-  margin-top: 2px;
-  min-height: 42px;
+  flex-shrink: 0;
+  min-width: 112px;
+  min-height: 52px;
+  padding: 6px 12px;
   border: none;
-  border-radius: 9px;
+  border-radius: 10px;
   background: linear-gradient(135deg, var(--c-a), var(--c-b));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), 0 0 14px var(--c-a);
   color: #06101c;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   cursor: pointer;
+  touch-action: pan-y;
 }
 
-.case-open-btn.disabled {
-  background: rgba(255, 255, 255, 0.12);
+.case-open-btn .open-lbl {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  line-height: 1.05;
+}
+
+.case-open-btn .open-price {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.05;
+  opacity: 0.92;
+}
+
+.case-open-btn.disabled,
+.case-open-btn:disabled {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
   color: var(--muted);
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
