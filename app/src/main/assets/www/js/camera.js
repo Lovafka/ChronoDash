@@ -94,7 +94,10 @@
       this.currentDist += (targetDist - this.currentDist) * Math.min(1, rawDt * 11);
 
       const shoulderRight = isAds ? 1.05 : 0.92;
-      const pivotHeight = player.sliding ? 1.05 : 1.58;
+      const targetPivotH = player.sliding ? 0.78 : (player.vaultTimer > 0 ? 1.48 : 1.56);
+      if (this._pivotH === undefined) this._pivotH = targetPivotH;
+      this._pivotH += (targetPivotH - this._pivotH) * Math.min(1, rawDt * 12);
+      const pivotHeight = this._pivotH;
 
       const rightX = Math.cos(this.yaw);
       const rightZ = -Math.sin(this.yaw);

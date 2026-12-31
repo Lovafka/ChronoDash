@@ -204,7 +204,34 @@
         this.jumpPads.push({ x, y, z, radius: 2.35, boostY, boostX, boostZ });
       };
 
-      return { addBox, addRamp, addJumpPad };
+      // Низкие ворота / лазерная балка для подката (просвет снизу 1.18 м: стоя 1.80 не пройти, в подкате 0.85 легко!)
+      const addSlideGate = (cx, baseY, cz, width, alongX, pillarMat) => {
+        const beamH = 0.65;
+        const beamBottom = baseY + 1.18;
+        const beamCY = beamBottom + beamH / 2;
+        const pillarH = beamBottom + beamH + 0.4 - baseY;
+        const pCY = baseY + pillarH / 2;
+        const half = width / 2;
+
+        // Вертикальные опоры
+        if (alongX) {
+          addBox(cx - half, pCY, cz, 0.65, pillarH, 0.65, pillarMat, { ledge: false });
+          addBox(cx + half, pCY, cz, 0.65, pillarH, 0.65, pillarMat, { ledge: false });
+          addBox(cx, beamCY, cz, width - 0.3, beamH, 0.85, pillarMat, { ledge: false });
+          const laser = new THREE.Mesh(new THREE.BoxGeometry(width - 0.3, 0.12, 0.96), accentB);
+          laser.position.set(cx, beamBottom + 0.06, cz);
+          group.add(laser);
+        } else {
+          addBox(cx, pCY, cz - half, 0.65, pillarH, 0.65, pillarMat, { ledge: false });
+          addBox(cx, pCY, cz + half, 0.65, pillarH, 0.65, pillarMat, { ledge: false });
+          addBox(cx, beamCY, cz, 0.85, beamH, width - 0.3, pillarMat, { ledge: false });
+          const laser = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, width - 0.3), accentB);
+          laser.position.set(cx, beamBottom + 0.06, cz);
+          group.add(laser);
+        }
+      };
+
+      return { addBox, addRamp, addJumpPad, addSlideGate };
     },
 
     // =========================================================================
@@ -245,7 +272,7 @@
       const matBill1 = new THREE.MeshBasicMaterial({ map: T.get('billboardCyan'), side: THREE.DoubleSide });
       const matBill2 = new THREE.MeshBasicMaterial({ map: T.get('billboardMag'), side: THREE.DoubleSide });
 
-      const { addBox, addRamp, addJumpPad } = this._makeHelpers(group, matNeonC, matNeonM, matWallRun);
+      const { addBox, addRamp, addJumpPad, addSlideGate } = this._makeHelpers(group, matNeonC, matNeonM, matWallRun);
 
       // Вспомогательная крыша небоскреба (тело уходит глубоко в пропасть)
       const addBuilding = (cx, topY, cz, w, d, opts = {}) => {
@@ -287,11 +314,16 @@
       addBox(-14, 5.8, 0, 1.3, 8.2, 15, matWallRun, { wallRun: true });
       addBox(14, 5.8, 0, 1.3, 8.2, 15, matWallRun, { wallRun: true });
 
-      // Укрытия и вентиляционные блоки на крышах (Auto-Vault)
+      // Укрытия и вентиляционные блоки на крышах (Auto-Vault 0.92–1.15 м)
       [[-5, -5], [5, 5], [-26, -18], [26, -18], [-22, 22], [22, 22], [-5, 30], [5, 30]].forEach(([x, z], i) => {
         const y = z < -12 ? (x < 0 ? 2.5 : 3.0) : (z > 18 && Math.abs(x) > 12 ? (x < 0 ? 1.5 : 2.0) : 0);
-        addBox(x, y + 0.65, z, i % 2 === 0 ? 3.8 : 1.5, 1.3, i % 2 === 0 ? 1.5 : 3.8, matRoof, { vaultable: true, trimB: true });
+        addBox(x, y + 0.48, z, i % 2 === 0 ? 3.8 : 1.3, 0.96, i % 2 === 0 ? 1.3 : 3.8, matRoof, { vaultable: true, trimB: true });
       });
+
+      // Низкие лазерные ворота для подката и невысокая ступенька (auto-step 0.34 м)
+      addSlideGate(0, 0, 14, 4.8, true, matRoof);
+      addSlideGate(0, 0, 5.5, 6.2, true, matRoof);
+      addBox(0, 0.17, 23.5, 5.2, 0.34, 2.2, matDeck, { trimB: false });
 
       // Трамплины между крышами
       addJumpPad(0, 0, 26, 20.5, 0, -10, matDeck);
@@ -380,7 +412,7 @@
       const matNeonO = new THREE.MeshBasicMaterial({ color: 0xff8f00 });
       const matNeonC = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
 
-      const { addBox, addRamp, addJumpPad } = this._makeHelpers(group, matNeonO, matNeonC, matWallRun);
+      const { addBox, addRamp, addJumpPad, addSlideGate } = this._makeHelpers(group, matNeonO, matNeonC, matWallRun);
 
       // Пол дока
       const floor = new THREE.Mesh(new THREE.BoxGeometry(ARENA_HALF * 2, 2, ARENA_HALF * 2), matFloor);
@@ -443,6 +475,14 @@
         group.add(pipe);
       });
 
+      // Низкие промышленные балки/ворота для подката, столы Vault и ступеньки (auto-step 0.35 м)
+      addSlideGate(0, 0, 24.5, 7.6, true, matPipe);
+      addSlideGate(-16, 0, 8, 5.8, false, matPipe);
+      addSlideGate(16, 0, -8, 5.8, false, matPipe);
+      addBox(-7, 0.48, 22, 4.2, 0.96, 1.4, matContA, { vaultable: true, trimB: true });
+      addBox(7, 0.48, 22, 4.2, 0.96, 1.4, matContT, { vaultable: true, trimB: true });
+      addBox(0, 0.175, 29, 6.4, 0.35, 2.4, matConc);
+
       // Трамплины на верхние контейнеры и кран-мостки
       addJumpPad(-26, 0, -24, 21, 5, 2, matConc);
       addJumpPad(26, 0, -24, 21, -5, 2, matConc);
@@ -496,7 +536,7 @@
       const matNeonRed = new THREE.MeshBasicMaterial({ color: 0xff2a38 });
       const matGold = new THREE.MeshStandardMaterial({ color: 0xf4c456, emissive: 0x452f00, roughness: 0.28, metalness: 0.45 });
 
-      const { addBox, addRamp, addJumpPad } = this._makeHelpers(group, matNeonRed, matGold, matWallRun);
+      const { addBox, addRamp, addJumpPad, addSlideGate } = this._makeHelpers(group, matNeonRed, matGold, matWallRun);
 
       // Светлый каменный пол двора
       const floor = new THREE.Mesh(new THREE.BoxGeometry(ARENA_HALF * 2, 2, ARENA_HALF * 2), matFloor);
@@ -569,6 +609,14 @@
           });
         });
       });
+
+      // Низкие храмовые перекладины для подката, каменные скамьи Vault и ступени (auto-step 0.32 м)
+      addSlideGate(0, 0, 23, 7.6, true, matRed);
+      addSlideGate(-12, 0, 12, 5.6, false, matRed);
+      addSlideGate(12, 0, -12, 5.6, false, matRed);
+      addBox(-6, 0.46, 20, 4.0, 0.92, 1.3, matStone, { vaultable: true, trimB: true });
+      addBox(6, 0.46, 20, 4.0, 0.92, 1.3, matStone, { vaultable: true, trimB: true });
+      addBox(0, 0.16, 28, 8.0, 0.32, 2.6, matStone);
 
       // Трамплины в углах двора
       addJumpPad(-22, 0, -22, 22, -4, -4, matStone);

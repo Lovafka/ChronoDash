@@ -197,7 +197,11 @@
         stunTimer: 0,
         animPhase: Math.random() * 6.28,
         movingSpeed: 0,
-        swingAnim: 0
+        swingAnim: 0,
+        hitReactTimer: 0,
+        hitReactZone: 'body',
+        hitReactSide: 1,
+        hasLOS: false
       });
     },
 
@@ -306,6 +310,9 @@
       const finalDmg = isHeadshot ? dmg * 1.9 : dmg;
       bot.hp -= finalDmg;
       bot.hitFlashTimer = 0.095;
+      bot.hitReactTimer = isHeadshot ? 0.24 : 0.18;
+      bot.hitReactZone = isHeadshot ? 'head' : (Math.random() < 0.22 ? 'legs' : 'body');
+      bot.hitReactSide = Math.random() < 0.5 ? -1 : 1;
       this._setBotFlash(bot, true);
       bot.hpGroup.visible = true;
 
@@ -486,6 +493,7 @@
         b.group.rotation.y = yaw;
 
         const hasLOS = player.alive && dist < 95 && !this._isBlocked(botEye, playerChest);
+        b.hasLOS = hasLOS;
 
         if (b.isSniper) {
           this._updateSniper(b, scaledDt, botEye, playerChest, hasLOS, player, cfg, timeMode);
@@ -495,7 +503,7 @@
           this._updateAssault(b, scaledDt, botEye, playerChest, hasLOS, dist, player, cfg, timeMode);
         }
 
-        // Процедурная анимация шагов и дыхания для ботов
+        // Процедурная анимация бега, прицеливания и отшатывания (Hit Reaction) для ботов
         this._animateBotRig(b, scaledDt);
       }
     },
@@ -503,30 +511,41 @@
     _animateBotRig(b, dt) {
       const r = b.rig;
       const spd = b.movingSpeed;
+      let spX = 0, spY = 0, headX = 0, kneeExtra = 0;
+
       if (spd > 0.2) {
-        b.animPhase += dt * (4.5 + spd * 1.15);
+        b.animPhase += dt * (5.2 + spd * 1.15);
         const s = Math.sin(b.animPhase);
         const c = Math.cos(b.animPhase);
         const amp = Math.min(1.0, spd / 8.0);
-        // Правильные знаки суставов: hip.x > 0 вперед, knee.x < 0 назад!
-        r.leftLeg.hip.rotation.x = damp(r.leftLeg.hip.rotation.x, s * 0.78 * amp, 12, dt);
-        r.rightLeg.hip.rotation.x = damp(r.rightLeg.hip.rotation.x, -s * 0.78 * amp, 12, dt);
-        r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, -Math.max(0.08, (-c * 0.70 + 0.45) * amp), 12, dt);
-        r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, -Math.max(0.08, (c * 0.70 + 0.45) * amp), 12, dt);
-        r.spine.rotation.x = damp(r.spine.rotation.x, b.isMelee ? -0.20 : -0.06, 10, dt);
+        // Работа бедер, коленей (назад < 0) и плеч/локтей в противоходе
+        r.leftLeg.hip.rotation.x = damp(r.leftLeg.hip.rotation.x, s * 0.84 * amp, 12, dt);
+        r.rightLeg.hip.rotation.x = damp(r.rightLeg.hip.rotation.x, -s * 0.84 * amp, 12, dt);
+        r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, -Math.max(0.08, (-c * 0.74 + 0.48) * amp), 12, dt);
+        r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, -Math.max(0.08, (c * 0.74 + 0.48) * amp), 12, dt);
+        r.pelvis.position.y = damp(r.pelvis.position.y, 0.96 + Math.abs(c) * 0.045 * amp, 12, dt);
+        spX = b.isMelee ? -0.22 : -0.07;
+
+        if (b.isMelee) {
+          r.leftArm.shoulder.rotation.x = damp(r.leftArm.shoulder.rotation.x, -s * 0.82 * amp, 12, dt);
+          r.leftArm.elbow.rotation.x = damp(r.leftArm.elbow.rotation.x, 0.72, 12, dt);
+        }
       } else {
         b.animPhase += dt * 2.0;
         r.leftLeg.hip.rotation.x = damp(r.leftLeg.hip.rotation.x, 0, 10, dt);
         r.rightLeg.hip.rotation.x = damp(r.rightLeg.hip.rotation.x, 0, 10, dt);
         r.leftLeg.knee.rotation.x = damp(r.leftLeg.knee.rotation.x, -0.08, 10, dt);
         r.rightLeg.knee.rotation.x = damp(r.rightLeg.knee.rotation.x, -0.08, 10, dt);
-        r.spine.rotation.x = damp(r.spine.rotation.x, Math.sin(b.animPhase) * 0.03, 8, dt);
+        r.pelvis.position.y = damp(r.pelvis.position.y, 0.96 + Math.sin(b.animPhase) * 0.015, 8, dt);
+        spX = Math.sin(b.animPhase) * 0.03;
       }
 
+      // Прицеливание (Ranged) или замах (Melee)
       if (b.isMelee) {
         if (b.swingAnim > 0) {
           b.swingAnim -= dt * 4.2;
           const p = 1 - Math.max(0, b.swingAnim);
+          spY += -0.45 + p * 0.95;
           r.rightArm.shoulder.rotation.y = -1.2 + p * 2.4;
           r.rightArm.shoulder.rotation.x = Math.PI / 2;
           r.rightArm.elbow.rotation.x = 0.08;
@@ -535,6 +554,36 @@
           r.rightArm.shoulder.rotation.x = damp(r.rightArm.shoulder.rotation.x, 1.24, 10, dt);
           r.rightArm.elbow.rotation.x = damp(r.rightArm.elbow.rotation.x, 0.35, 10, dt);
         }
+      } else {
+        const aimPitch = b.hasLOS ? Math.PI / 2 - 0.06 : Math.PI / 2 - 0.28;
+        r.rightArm.shoulder.rotation.x = damp(r.rightArm.shoulder.rotation.x, aimPitch, 10, dt);
+        r.rightArm.elbow.rotation.x = damp(r.rightArm.elbow.rotation.x, 0.06, 10, dt);
+        r.leftArm.shoulder.rotation.x = damp(r.leftArm.shoulder.rotation.x, aimPitch - 0.44, 10, dt);
+        r.leftArm.elbow.rotation.x = damp(r.leftArm.elbow.rotation.x, 0.48, 10, dt);
+      }
+
+      // Отшатывание при попадании пули (Hit Reaction по зоне тела!)
+      if (b.hitReactTimer > 0) {
+        b.hitReactTimer = Math.max(0, b.hitReactTimer - dt);
+        const k = Math.min(1, b.hitReactTimer / 0.18);
+        if (b.hitReactZone === 'head') {
+          headX += 0.58 * k;
+          spX += 0.18 * k;
+        } else if (b.hitReactZone === 'legs') {
+          kneeExtra = -0.52 * k;
+          spX -= 0.22 * k;
+        } else {
+          spX += 0.36 * k;
+          spY += b.hitReactSide * 0.42 * k;
+        }
+      }
+
+      r.spine.rotation.x = damp(r.spine.rotation.x, spX, 14, dt);
+      r.spine.rotation.y = damp(r.spine.rotation.y, spY, 14, dt);
+      r.head.rotation.x = damp(r.head.rotation.x, headX, 16, dt);
+      if (kneeExtra < 0) {
+        r.leftLeg.knee.rotation.x += kneeExtra * 0.4;
+        r.rightLeg.knee.rotation.x += kneeExtra * 0.4;
       }
     },
 
