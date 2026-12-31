@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ChronoDash — 3D Паркур-Шутер</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Полноэкранные визуальные эффекты (скорость, Bullet Time, урон) -->
+  <div id="speedlines" class="fx-layer"></div>
+  <div id="bt-vignette" class="fx-layer"></div>
+  <div id="dmg-vignette" class="fx-layer"></div>
+
+  <!-- ========== ИГРОВОЙ HUD ========== -->
+  <div id="hud-layer" class="hidden">
+    <!-- Сенсорные зоны для мультитача -->
+    <div id="joy-zone">
+      <div id="joy-base">
+        <div id="joy-sprint-ring"></div>
+        <div id="joy-knob"></div>
+      </div>
+      <div class="joy-hint">СПРИНТ</div>
+    </div>
+    <div id="look-zone"></div>
+
+    <!-- Прицел и хитмаркер -->
+    <div id="crosshair">
+      <span class="ch-tick ch-top"></span>
+      <span class="ch-tick ch-bottom"></span>
+      <span class="ch-tick ch-left"></span>
+      <span class="ch-tick ch-right"></span>
+      <span class="ch-dot"></span>
+    </div>
+    <div id="hitmarker">
+      <span class="hm-l hm-1"></span>
+      <span class="hm-l hm-2"></span>
+      <span class="hm-l hm-3"></span>
+      <span class="hm-l hm-4"></span>
+    </div>
+
+    <!-- Верхний левый блок: Здоровье, Фокус Bullet Time, Заряды рывка -->
+    <div class="hud-top-left">
+      <div class="stat-bar-row">
+        <span class="bar-label">HP</span>
+        <div class="bar-track">
+          <div id="hp-fill" class="bar-fill hp-fill" style="width:100%"></div>
+        </div>
+        <span id="hp-val" class="bar-num">100</span>
+      </div>
+
+      <div id="focus-row" class="stat-bar-row">
+        <span class="bar-label focus-label">BT</span>
+        <div class="bar-track">
+          <div id="focus-fill" class="bar-fill focus-fill" style="width:100%"></div>
+        </div>
+        <span id="focus-val" class="bar-num">100</span>
+      </div>
+
+      <div class="dash-row">
+        <span class="bar-label">РЫВ</span>
+        <div class="dash-pips">
+          <span id="dash-pip-0" class="dash-pip filled"></span>
+          <span id="dash-pip-1" class="dash-pip filled"></span>
+        </div>
+        <span id="evade-pill" class="evade-pill">УКЛОНЕНИЕ</span>
+      </div>
+    </div>
+
+    <!-- Верхний центр: уведомление о паркур-трюке -->
+    <div id="trick-banner">БЕГ ПО СТЕНЕ</div>
+
+    <!-- Верхний правый блок: Режим, Фраги, Очки, FPS, Пауза -->
+    <div class="hud-top-right">
+      <div class="hud-stats-card">
+        <div class="mode-line">
+          <span id="mode-badge" class="mode-badge">STANDARD</span>
+          <span id="fps-val" class="fps-chip">60 FPS</span>
+        </div>
+        <div class="score-line">
+          <span class="kv"><small>ФРАГИ</small> <strong id="kills-val">0</strong></span>
+          <span class="kv"><small>ОЧКИ</small> <strong id="score-val">0</strong></span>
+        </div>
+      </div>
+      <button id="btn-pause" class="icon-btn" aria-label="Пауза">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+          <rect x="6" y="4" width="4" height="16" rx="1"/>
+          <rect x="14" y="4" width="4" height="16" rx="1"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Контекстная кнопка Подобрать рядом с прицелом -->
+    <button id="btn-pickup" class="pickup-pill hidden" aria-label="Подобрать оружие">
+      <span class="pk-tag">ПОДОБРАТЬ</span>
+      <strong id="btn-pickup-name">КАТАНА</strong>
+    </button>
+
+    <!-- Активное оружие, иконка и патроны / прочность справа внизу -->
+    <div id="weapon-widget" class="ammo-widget">
+      <div class="weapon-head">
+        <span id="weapon-icon" class="weapon-icon"></span>
+        <span id="weapon-name" class="weapon-name">ПП-SMG</span>
+      </div>
+      <div class="ammo-nums">
+        <span id="ammo-val">36</span>
+        <span id="ammo-sep" class="ammo-sep">/</span>
+        <span id="ammo-mag">36</span>
+      </div>
+      <div class="reload-track">
+        <div id="reload-bar" class="reload-fill"></div>
+      </div>
+    </div>
+
+    <!-- Кнопки действий (справа внизу, удобная эргономичная дуга) -->
+    <div class="action-cluster">
+      <button id="btn-swap" class="act-btn btn-swap hidden" aria-label="Смена оружия">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M16 3l4 4-4 4"/>
+          <path d="M20 7H4"/>
+          <path d="M8 21l-4-4 4-4"/>
+          <path d="M4 17h16"/>
+        </svg>
+        <span id="btn-swap-label" class="btn-sub">КАТАНА</span>
+      </button>
+
+      <button id="btn-ads" class="act-btn btn-ads" aria-label="Прицел">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="7"/>
+          <line x1="12" y1="2" x2="12" y2="6"/>
+          <line x1="12" y1="18" x2="12" y2="22"/>
+          <line x1="2" y1="12" x2="6" y2="12"/>
+          <line x1="18" y1="12" x2="22" y2="12"/>
+        </svg>
+      </button>
+
+      <button id="btn-reload" class="act-btn btn-reload" aria-label="Перезарядка">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+
+      <button id="btn-slide" class="act-btn btn-slide" aria-label="Подкат или рывок">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+          <path d="M13 5l7 7-7 7v-4H4v-6h9V5z"/>
+        </svg>
+        <span id="btn-slide-label" class="btn-sub">ПОДКАТ</span>
+      </button>
+
+      <button id="btn-jump" class="act-btn btn-jump" aria-label="Прыжок">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+          <path d="M12 4l-7 7h4v9h6v-9h4l-7-7z"/>
+        </svg>
+        <span id="btn-jump-label" class="btn-sub">ПРЫЖОК</span>
+      </button>
+
+      <button id="btn-fire" class="act-btn btn-fire" aria-label="Огонь">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="2" x2="12" y2="7"/>
+          <line x1="12" y1="17" x2="12" y2="22"/>
+          <line x1="2" y1="12" x2="7" y2="12"/>
+          <line x1="17" y1="12" x2="22" y2="12"/>
+        </svg>
+        <span id="btn-fire-label" class="btn-sub">ОГОНЬ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== ГЛАВНОЕ МЕНЮ (поверх живой 3D-арены) ========== -->
+  <div id="menu-overlay" class="overlay">
+    <div class="panel menu-panel">
+      <div class="title-block">
+        <div class="eyebrow">3D ПАРКУР-ШУТЕР · BULLET TIME</div>
+        <h1 class="game-title chrono-logo">
+          <span class="logo-chrono" data-text="CHRONO">CHRONO</span><span class="logo-dash" data-text="DASH">DASH</span>
+        </h1>
+      </div>
+
+      <div class="mode-switch-block">
+        <div class="switch-label">РЕЖИМ ИГРЫ</div>
+        <div class="mode-toggle">
+          <button class="mode-btn active" data-mode="standard">
+            <strong>STANDARD</strong>
+            <span>Bullet Time · Aim Assist</span>
+          </button>
+          <button class="mode-btn" data-mode="hardcore">
+            <strong>HARDCORE</strong>
+            <span>Без замедления · 2× очки</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-play" class="primary-btn">ИГРАТЬ · PLAY</button>
+        <button id="btn-menu-settings" class="secondary-btn settings-toggle-btn" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          НАСТРОЙКИ
+        </button>
+      </div>
+
+      <div id="menu-settings-box" class="menu-settings-box hidden">
+        <div class="setting-row">
+          <label for="sens-slider-menu">КАМЕРА</label>
+          <input id="sens-slider-menu" class="sens-input" type="range" min="0.002" max="0.009" step="0.0004" value="0.0046" />
+        </div>
+        <button id="btn-sound-menu" class="ghost-btn sound-toggle-btn">ЗВУК: ВКЛ</button>
+      </div>
+
+      <div class="legend-strip">
+        <span><b class="cyan-dot"></b> Стены Wall-Run / Катана</span>
+        <span><b class="orange-dot"></b> Уступы / Бита</span>
+        <span><b class="red-dot"></b> Снайперы с лазером</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== МЕНЮ ПАУЗЫ ========== -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="panel pause-panel">
+      <h2 class="panel-title">ПАУЗА</h2>
+
+      <div class="mode-switch-block">
+        <div class="switch-label">ПЕРЕКЛЮЧИТЬ РЕЖИМ</div>
+        <div class="mode-toggle">
+          <button class="mode-btn active" data-mode="standard">
+            <strong>СТАНДАРТ</strong>
+            <span>Bullet Time</span>
+          </button>
+          <button class="mode-btn" data-mode="hardcore">
+            <strong>ХАРДКОР</strong>
+            <span>2× очки · Урон ↑</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <label for="sens-slider">ЧУВСТВИТЕЛЬНОСТЬ</label>
+        <input id="sens-slider" class="sens-input" type="range" min="0.002" max="0.009" step="0.0004" value="0.0046" />
+      </div>
+
+      <button id="btn-sound" class="ghost-btn sound-toggle-btn">ЗВУК: ВКЛ</button>
+
+      <div class="btn-row">
+        <button id="btn-resume" class="primary-btn">ПРОДОЛЖИТЬ</button>
+        <button id="btn-restart-pause" class="secondary-btn">ЗАНОВО</button>
+      </div>
+      <button id="btn-menu-pause" class="ghost-btn">В ГЛАВНОЕ МЕНЮ</button>
+    </div>
+  </div>
+
+  <!-- ========== ЭКРАН ПОРАЖЕНИЯ ========== -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="panel over-panel">
+      <div id="go-mode" class="mode-badge">STANDARD</div>
+      <h2 class="panel-title danger">ВЫ ВЫБЫЛИ</h2>
+      <div class="stats-grid">
+        <div class="stat-tile"><small>ФРАГИ</small><strong id="go-kills">0</strong></div>
+        <div class="stat-tile"><small>ОЧКИ</small><strong id="go-score">0</strong></div>
+        <div class="stat-tile"><small>ХЭДШОТЫ</small><strong id="go-hs">0</strong></div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-retry" class="primary-btn">ЕЩЕ РАЗ</button>
+        <button id="btn-menu-over" class="secondary-btn">МЕНЮ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Локальный Three.js (100% офлайн внутри APK) -->
+  <script src="vendor/three.min.js"></script>
+  <!-- Модули игры -->
+  <script src="js/timeMode.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/arena.js"></script>
+  <script src="js/loot.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/weapon.js"></script>
+  <script src="js/bots.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

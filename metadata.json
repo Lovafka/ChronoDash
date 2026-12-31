@@ -1,0 +1,6 @@
+{
+  "name": "ChronoDash",
+  "description": "3D-паркур-шутер с Bullet Time, режимом Hardcore, Катаной, Битой и PBR-анимациями",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
