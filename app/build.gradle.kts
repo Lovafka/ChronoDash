@@ -1,4 +1,18 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+val buildNow: ZonedDateTime = ZonedDateTime.now(ZoneId.of("UTC+3"))
+// Int32-safe monotonically increasing versionCode: (Y-2020)MMddHHmm (fits under 2,147,483,647 until 2041)
+val buildVersionCode: Int =
+  (buildNow.year - 2020) * 100_000_000 +
+    buildNow.monthValue * 1_000_000 +
+    buildNow.dayOfMonth * 10_000 +
+    buildNow.hour * 100 +
+    buildNow.minute
+val buildVersionName: String =
+  "v" + buildNow.format(DateTimeFormatter.ofPattern("yyyy.MM.dd-HH:mm"))
 
 plugins {
   alias(libs.plugins.android.application)
@@ -16,8 +30,8 @@ android {
     applicationId = "com.aistudio.vectorparkour.krmzqt"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = buildVersionCode
+    versionName = buildVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -37,6 +51,12 @@ android {
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
+    }
+    create("chronodashSign") {
+      storeFile = file("chronodash.keystore")
+      storePassword = "chronodash123"
+      keyAlias = "chronodash"
+      keyPassword = "chronodash123"
     }
   }
 

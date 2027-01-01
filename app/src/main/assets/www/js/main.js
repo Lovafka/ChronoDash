@@ -51,6 +51,13 @@
     G.HUD.syncMapSelector(selectedMapId);
     G.HUD.showScreen('menu');
 
+    const verEl = document.getElementById('build-version-badge');
+    if (verEl) {
+      const params = new URLSearchParams(window.location.search);
+      const v = params.get('v');
+      verEl.textContent = v ? `BUILD: ${v}` : 'BUILD: dev';
+    }
+
     window.addEventListener('resize', onResize);
     bindUI();
 

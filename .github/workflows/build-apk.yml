@@ -49,12 +49,16 @@ jobs:
             fi
           fi
 
+      - name: Set build timestamp (UTC+3)
+        run: |
+          echo "BUILD_STAMP=$(date -u -d '+3 hours' +'%Y.%m.%d-%H.%M')" >> "$GITHUB_ENV"
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: ChronoDash-Android-APK
+          name: ChronoDash-${{ env.BUILD_STAMP }}-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

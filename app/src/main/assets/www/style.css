@@ -1066,3 +1066,20 @@ html, body {
   .map-card { min-height: 44px; padding: 6px 4px 5px; }
   .ammo-widget { right: calc(var(--safe-r) + 196px); }
 }
+
+.build-version-badge {
+  position: fixed;
+  right: var(--safe-r);
+  bottom: var(--safe-b);
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(8, 14, 24, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(210, 226, 245, 0.72);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  pointer-events: none;
+  z-index: 32;
+}

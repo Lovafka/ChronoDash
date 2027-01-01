@@ -3,6 +3,7 @@ package com.example
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -134,7 +135,9 @@ private fun GameWebViewHost(
           webChromeClient = WebChromeClient()
           webViewClient = WebViewClient()
 
-          loadUrl("file:///android_asset/www/index.html")
+          // Очищаем кэш старых ассетов после обновления APK, не затрагивая localStorage
+          clearCache(true)
+          loadUrl("file:///android_asset/www/index.html?v=${Uri.encode(BuildConfig.VERSION_NAME)}")
           onWebViewCreated(this)
         }
       }
