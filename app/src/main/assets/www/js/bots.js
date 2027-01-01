@@ -371,10 +371,6 @@
         const hsBonus = isHeadshot ? 50 : 0;
         this.score += (basePoints + hsBonus) * cfg.scoreMultiplier;
 
-        if (window.PulseGame.Economy) {
-          window.PulseGame.Economy.rewardKill(isHeadshot, source === 'bat' || source === 'katana');
-        }
-
         if (cfg.focusOnKill > 0) TimeMode.addFocus(cfg.focusOnKill);
 
         this._respawnQueue.push({

@@ -30,7 +30,7 @@
         'kills-val', 'score-val', 'mode-badge', 'trick-banner', 'evade-pill',
         'speedlines', 'bt-vignette', 'dmg-vignette', 'hitmarker',
         'btn-slide', 'btn-slide-label', 'btn-jump-label',
-        'go-kills', 'go-score', 'go-hs', 'go-mode', 'go-cr-earned', 'go-cr-note',
+        'go-kills', 'go-score', 'go-hs', 'go-mode',
         'fps-val'
       ];
       ids.forEach((id) => {
@@ -76,20 +76,12 @@
       this._hitTimer = isKill ? 0.24 : 0.14;
     },
 
-    showGameOver(bots, timeMode, crSummary) {
+    showGameOver(bots, timeMode) {
       const cfg = timeMode.getConfig();
       if (this.els['go-kills']) this.els['go-kills'].textContent = bots.kills;
       if (this.els['go-score']) this.els['go-score'].textContent = bots.score;
       if (this.els['go-hs']) this.els['go-hs'].textContent = bots.headshots;
       if (this.els['go-mode']) this.els['go-mode'].textContent = cfg.name;
-      if (crSummary && this.els['go-cr-earned']) {
-        this.els['go-cr-earned'].textContent = `+${crSummary.total} CR`;
-      }
-      if (crSummary && this.els['go-cr-note']) {
-        this.els['go-cr-note'].textContent = crSummary.mult > 1
-          ? `Хардкор ×2 CR · Бой +${crSummary.kills} · Паркур +${crSummary.parkour}`
-          : `Бой +${crSummary.kills} · Паркур +${crSummary.parkour} · Бонус +${crSummary.bonus}`;
-      }
       this.showScreen('gameover');
     },
 

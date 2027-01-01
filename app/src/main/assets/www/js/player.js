@@ -222,24 +222,7 @@
 
       this.scene = scene;
       scene.add(this.mesh);
-      this.applyCurrentSkins();
       this.reset();
-    },
-
-    applyCurrentSkins() {
-      const G = window.PulseGame;
-      const eco = G.Economy;
-      const Models = G.Models;
-      if (!eco || !Models) return;
-      if (this.rig) Models.applyHeroSkin(this.rig, eco.equippedHero);
-      if (this.smgObj) Models.applyWeaponSkin(this.smgObj, eco.equippedWeapon);
-      if (this.katanaObj) Models.applyWeaponSkin(this.katanaObj, eco.equippedWeapon);
-      if (this.batObj) Models.applyWeaponSkin(this.batObj, eco.equippedWeapon);
-      if (this.rig) {
-        if (this.rig.backSMG) Models.applyWeaponSkin(this.rig.backSMG, eco.equippedWeapon);
-        if (this.rig.backKatana) Models.applyWeaponSkin(this.rig.backKatana, eco.equippedWeapon);
-        if (this.rig.backBat) Models.applyWeaponSkin(this.rig.backBat, eco.equippedWeapon);
-      }
     },
 
     setEquippedVisual(slot, secondaryType = null) {
@@ -345,9 +328,6 @@
       this.trickTimer = 1.25;
       if (focusGain > 0) window.PulseGame.TimeMode.addFocus(focusGain);
       if (momentumGain > 0) this.momentum = Math.min(1, this.momentum + momentumGain);
-      if (window.PulseGame.Economy && window.PulseGame.getGameState && window.PulseGame.getGameState() === 'play') {
-        window.PulseGame.Economy.rewardParkourTrick();
-      }
     },
 
     takeDamage(dmg) {
@@ -1097,9 +1077,7 @@
         const slopeIk = this.onSlope ? this.slopeDirDot * 0.36 : 0;
 
         pelY = 0.96 - this.landSquash * 0.22 + Math.abs(c) * 0.065 * amp;
-        pelTiltZ = s * 0.055 * amp;
         spX = -0.10 - this.momentum * 0.16 - slopeIk * 0.28 - this.landSquash * 0.22;
-        spY = upperAimYaw * 0.72 - s * 0.14 * amp;
         headX += 0.06 + Math.sin(this.animPhase * 2) * 0.02;
 
         hipLX = s * 0.86 * amp + slopeIk;
@@ -1199,24 +1177,6 @@
       r.rightArm.shoulder.rotation.y = damp(r.rightArm.shoulder.rotation.y, shRY, swingSpeed, rawDt);
       r.rightArm.shoulder.rotation.z = damp(r.rightArm.shoulder.rotation.z, shRZ, swingSpeed, rawDt);
       r.rightArm.elbow.rotation.x = damp(r.rightArm.elbow.rotation.x, elRX, swingSpeed, rawDt);
-
-      // Живая физика развевающегося шарфа «Кровавого Ронина»
-      if (r.scarfSegments && r.scarfSegments.length && r.activeSkinId === 'blood_ronin') {
-        const t = performance.now() * 0.001;
-        const speedNorm = Math.min(1.0, this.speed / 12.0);
-        const airBoost = !this.grounded ? 0.35 : 0;
-        const slideBoost = this.sliding ? 0.55 : 0;
-        for (let i = 0; i < r.scarfSegments.length; i++) {
-          const seg = r.scarfSegments[i];
-          const wave = Math.sin(t * (6.0 + speedNorm * 9.0) - i * 0.95);
-          const flutter = Math.cos(t * 4.5 - i * 0.8) * (0.06 + speedNorm * 0.10);
-          const baseLift = i === 0
-            ? (0.28 + speedNorm * 0.85 + airBoost + slideBoost)
-            : (0.06 + speedNorm * 0.20 + wave * (0.14 + speedNorm * 0.22));
-          seg.rotation.x = damp(seg.rotation.x, baseLift, 12, rawDt);
-          seg.rotation.z = damp(seg.rotation.z, flutter, 10, rawDt);
-        }
-      }
 
       if (this.shadowDisc) {
         this.shadowDisc.position.set(this.pos.x, this.pos.y + 0.04, this.pos.z);

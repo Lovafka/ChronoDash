@@ -34,7 +34,6 @@
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.15, 320);
 
-    G.Economy.init();
     G.Textures.init(renderer);
     G.Models.init();
     G.Arena.build(scene, selectedMapId);
@@ -45,7 +44,6 @@
     G.Bots.init(scene);
     G.Controls.init();
     G.HUD.init();
-    G.Armory.init();
 
     // Стартовый обзор арены для живого меню
     G.Bots.reset();
@@ -68,19 +66,15 @@
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
       renderer.setSize(w, h, false);
-      if (G.Armory) G.Armory.onResize(w, h);
     }
   }
 
   function startMatch() {
     G.AudioSys.init();
-    if (G.Armory && G.Armory.active) G.Armory.close();
-    G.Economy.startMatch();
     G.TimeMode.reset();
     G.Arena.update(0.016, totalRawTime);
     G.Loot.reset();
     G.Player.reset();
-    G.Player.applyCurrentSkins();
     G.CamSys.reset(0);
     G.Weapon.reset();
     G.Bots.reset();
@@ -212,13 +206,6 @@
       fpsFrames = 0;
     }
 
-    G.Models.updateAnimatedMaterials(totalRawTime);
-
-    if (G.Armory && G.Armory.active) {
-      G.Armory.updateAndRender(renderer, rawDt, totalRawTime);
-      return;
-    }
-
     if (state === 'menu') {
       G.Arena.update(rawDt, totalRawTime);
       G.CamSys.updateMenuOrbit(rawDt);
@@ -233,7 +220,6 @@
 
     // ===== Активный геймплей =====
     G.Controls.syncKeyboardFallback();
-    G.Economy.updateMatch(rawDt);
 
     // Проверка условия Bullet Time (ТОЛЬКО в Standard Mode):
     // Огонь/Прицел в паркуре ИЛИ воздушный/стеновой рывок с холодным оружием
@@ -257,10 +243,9 @@
 
     if (!G.Player.alive && state === 'play') {
       state = 'gameover';
-      const crSummary = G.Economy.finishMatch();
       G.Controls.setActive(false);
       G.TimeMode.reset();
-      G.HUD.showGameOver(G.Bots, G.TimeMode, crSummary);
+      G.HUD.showGameOver(G.Bots, G.TimeMode);
     }
 
     renderer.render(scene, camera);

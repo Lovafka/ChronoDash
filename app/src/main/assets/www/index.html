@@ -174,14 +174,8 @@
   <!-- ========== ГЛАВНОЕ МЕНЮ (поверх живой 3D-арены) ========== -->
   <div id="menu-overlay" class="overlay">
     <div class="panel menu-panel">
-      <div class="menu-top-bar">
-        <div class="eyebrow">3D ПАРКУР-ШУТЕР · BULLET TIME</div>
-        <div class="cr-chip" title="Chrono-Credits">
-          <span class="cr-dot"></span>
-          <strong class="credits-val">150 CR</strong>
-        </div>
-      </div>
       <div class="title-block">
+        <div class="eyebrow">3D ПАРКУР-ШУТЕР · BULLET TIME</div>
         <h1 class="game-title chrono-logo">
           <span class="logo-chrono" data-text="CHRONO">CHRONO</span><span class="logo-dash" data-text="DASH">DASH</span>
         </h1>
@@ -222,14 +216,14 @@
         </div>
       </div>
 
-      <div class="menu-actions menu-actions-3">
-        <button id="btn-play" class="primary-btn">ИГРАТЬ</button>
-        <button id="btn-open-armory" class="armory-entry-btn">СКИНЫ / КЕЙСЫ</button>
+      <div class="menu-actions">
+        <button id="btn-play" class="primary-btn">ИГРАТЬ · PLAY</button>
         <button id="btn-menu-settings" class="secondary-btn settings-toggle-btn" aria-label="Настройки">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
+          НАСТРОЙКИ
         </button>
       </div>
 
@@ -293,71 +287,9 @@
         <div class="stat-tile"><small>ОЧКИ</small><strong id="go-score">0</strong></div>
         <div class="stat-tile"><small>ХЭДШОТЫ</small><strong id="go-hs">0</strong></div>
       </div>
-      <div class="go-cr-box">
-        <span class="cr-dot"></span>
-        <strong id="go-cr-earned">+0 CR</strong>
-        <small id="go-cr-note">Бой +0 · Паркур +0</small>
-      </div>
       <div class="btn-row">
         <button id="btn-retry" class="primary-btn">ЕЩЕ РАЗ</button>
         <button id="btn-menu-over" class="secondary-btn">МЕНЮ</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========== ЭКРАН АРСЕНАЛА / СКИНОВ / КЕЙСОВ (живое 3D-превью) ========== -->
-  <div id="armory-overlay" class="armory-overlay hidden">
-    <div class="armory-header">
-      <button id="btn-close-armory" class="armory-back-btn">← НАЗАД</button>
-      <div class="armory-title">СКИНЫ / АРСЕНАЛ</div>
-      <div class="cr-chip">
-        <span class="cr-dot"></span>
-        <strong class="credits-val">150 CR</strong>
-      </div>
-    </div>
-
-    <div class="armory-body">
-      <div id="armory-viewport" class="armory-viewport">
-        <div class="viewport-hint">↺ КРУТИТЕ ПАЛЬЦЕМ</div>
-        <div id="wpn-type-picker" class="wpn-type-picker hidden">
-          <button class="wpn-preview-btn active" data-wpn="smg">ПП-SMG</button>
-          <button class="wpn-preview-btn" data-wpn="katana">КАТАНА</button>
-          <button class="wpn-preview-btn" data-wpn="bat">БИТА</button>
-        </div>
-      </div>
-
-      <div class="armory-side">
-        <div class="armory-tabs">
-          <button class="armory-tab active" data-tab="hero">ПЕРСОНАЖ</button>
-          <button class="armory-tab" data-tab="weapon">ОРУЖИЕ</button>
-          <button class="armory-tab" data-tab="cases">КЕЙСЫ</button>
-        </div>
-        <div id="armory-items-list" class="armory-scroll"></div>
-        <div id="armory-cases-list" class="armory-scroll hidden"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========== МОДАЛКА РУЛЕТКИ И НАГРАДЫ ========== -->
-  <div id="roulette-modal" class="roulette-modal hidden">
-    <div id="reward-flash" class="reward-flash"></div>
-    <div id="roulette-spinner-wrap" class="roulette-spinner-wrap">
-      <div class="roulette-title">ОТКРЫТИЕ КЕЙСА...</div>
-      <div class="roulette-window">
-        <div class="roulette-needle"></div>
-        <div id="roulette-track" class="roulette-track"></div>
-      </div>
-    </div>
-
-    <div id="roulette-reveal" class="roulette-reveal hidden">
-      <div id="reward-kind" class="reward-kind">СКИН ПЕРСОНАЖА</div>
-      <div id="reward-swatch" class="reward-swatch"></div>
-      <div id="reward-rarity" class="reward-rarity">ЛЕГЕНДАРНЫЙ</div>
-      <h2 id="reward-name" class="reward-name">Кровавый Ронин</h2>
-      <div id="reward-dup-badge" class="reward-dup-badge hidden">ДУБЛИКАТ +50 CR</div>
-      <div class="btn-row reward-actions">
-        <button id="btn-reward-equip" class="primary-btn">ЭКИПИРОВАТЬ СРАЗУ</button>
-        <button id="btn-reward-close" class="secondary-btn">К КЕЙСАМ</button>
       </div>
     </div>
   </div>
@@ -366,7 +298,6 @@
   <script src="vendor/three.min.js"></script>
   <!-- Модули игры -->
   <script src="js/timeMode.js"></script>
-  <script src="js/economy.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/textures.js"></script>
   <script src="js/models.js"></script>
@@ -378,7 +309,6 @@
   <script src="js/weapon.js"></script>
   <script src="js/bots.js"></script>
   <script src="js/hud.js"></script>
-  <script src="js/armory.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
